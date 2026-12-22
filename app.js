@@ -1,0 +1,1021 @@
+/**
+ * SynapseTrace - Main Application
+ * Zero-backend, offline-first neuroscience simulator UI.
+ * All computation is deterministic pure JS. No external dependencies.
+ */
+
+import {
+  simulate, detectPeaks, measureRestingPotential,
+  HH_DEFAULTS, steadyState,
+} from './src/hh.js';
+import {
+  simulateAxon, demyelinationSweep, computeSafetyFactor,
+  AXON_DEFAULTS,
+} from './src/axon.js';
+import {
+  stdpWindow, stdpCurve, simulatePairingProtocol,
+  STDP_DEFAULTS,
+} from './src/stdp.js';
+import {
+  hhToCSV, axonToCSV, stdpCurveToCSV, stdpTraceToCSV,
+  toJSON, buildExportPackage, downloadFile,
+} from './src/export.js';
+
+// ---------- State ----------
+const state = {
+  theme: 'light',
+  activeTab: 'hh',
+  hhResult: null,
+  axonResult: null,
+  stdpResult: null,
+  stdpCurveData: null,
+  demoStep: 0,
+  demoActive: false,
+};
+
+// ---------- DOM Helpers ----------
+const $ = (sel) => document.querySelector(sel);
+const $$ = (sel) => document.querySelectorAll(sel);
+
+function getCSSVar(name) {
+  return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+}
+
+// ---------- Theme ----------
+function initTheme() {
+  const saved = localStorage.getItem('synapsetrace-theme');
+  const preferred = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+  state.theme = saved || preferred;
+  applyTheme();
+
+  $('#theme-toggle').addEventListener('click', () => {
+    state.theme = state.theme === 'light' ? 'dark' : 'light';
+    localStorage.setItem('synapsetrace-theme', state.theme);
+    applyTheme();
+    refreshAllPlots();
+  });
+}
+
+function applyTheme() {
+  document.documentElement.setAttribute('data-theme', state.theme);
+}
+
+// ---------- Tab Navigation ----------
+function initTabs() {
+  $$('.tab').forEach((tab) => {
+    tab.addEventListener('click', () => {
+      const target = tab.dataset.tab;
+      state.activeTab = target;
+
+      $$('.tab').forEach((t) => {
+        t.classList.toggle('active', t === tab);
+        t.setAttribute('aria-selected', t === tab ? 'true' : 'false');
+      });
+
+      $$('.panel').forEach((p) => {
+        p.classList.toggle('active', p.id === `panel-${target}`);
+      });
+
+      refreshAllPlots();
+    });
+  });
+}
+
+// ---------- Canvas Plotting ----------
+function setupCanvas(canvas) {
+  const dpr = window.devicePixelRatio || 1;
+  const rect = canvas.getBoundingClientRect();
+  const w = rect.width;
+  const h = canvas.height;
+  canvas.width = w * dpr;
+  canvas.height = h * dpr;
+  const ctx = canvas.getContext('2d');
+  ctx.scale(dpr, dpr);
+  return { ctx, width: w, height: h };
+}
+
+function drawAxes(ctx, w, h, opts = {}) {
+  const {
+    padding = { top: 20, right: 20, bottom: 36, left: 56 },
+    xMin = 0, xMax = 1, yMin = 0, yMax = 1,
+    xLabel = '', yLabel = '',
+    xTicks = 5, yTicks = 5,
+  } = opts;
+
+  const plotW = w - padding.left - padding.right;
+  const plotH = h - padding.top - padding.bottom;
+
+  const cssGrid = getCSSVar('--plot-grid');
+  const cssAxis = getCSSVar('--plot-axis');
+  const cssText = getCSSVar('--text-muted');
+
+  ctx.clearRect(0, 0, w, h);
+
+  // Grid lines
+  ctx.strokeStyle = cssGrid;
+  ctx.lineWidth = 1;
+  ctx.font = '11px -apple-system, sans-serif';
+  ctx.fillStyle = cssText;
+
+  // X grid + labels
+  for (let i = 0; i <= xTicks; i++) {
+    const x = padding.left + (i / xTicks) * plotW;
+    const val = xMin + (i / xTicks) * (xMax - xMin);
+    ctx.beginPath();
+    ctx.moveTo(x, padding.top);
+    ctx.lineTo(x, h - padding.bottom);
+    ctx.stroke();
+    ctx.textAlign = 'center';
+    ctx.fillText(formatTick(val), x, h - padding.bottom + 16);
+  }
+
+  // Y grid + labels
+  for (let i = 0; i <= yTicks; i++) {
+    const y = h - padding.bottom - (i / yTicks) * plotH;
+    const val = yMin + (i / yTicks) * (yMax - yMin);
+    ctx.beginPath();
+    ctx.moveTo(padding.left, y);
+    ctx.lineTo(w - padding.right, y);
+    ctx.stroke();
+    ctx.textAlign = 'right';
+    ctx.fillText(formatTick(val), padding.left - 8, y + 4);
+  }
+
+  // Axis lines
+  ctx.strokeStyle = cssAxis;
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(padding.left, padding.top);
+  ctx.lineTo(padding.left, h - padding.bottom);
+  ctx.lineTo(w - padding.right, h - padding.bottom);
+  ctx.stroke();
+
+  // Zero line if in range
+  if (yMin < 0 && yMax > 0) {
+    const zeroY = h - padding.bottom - ((0 - yMin) / (yMax - yMin)) * plotH;
+    ctx.strokeStyle = cssAxis;
+    ctx.lineWidth = 1;
+    ctx.setLineDash([4, 4]);
+    ctx.beginPath();
+    ctx.moveTo(padding.left, zeroY);
+    ctx.lineTo(w - padding.right, zeroY);
+    ctx.stroke();
+    ctx.setLineDash([]);
+  }
+
+  // Axis labels
+  if (xLabel) {
+    ctx.fillStyle = cssText;
+    ctx.textAlign = 'center';
+    ctx.font = '12px -apple-system, sans-serif';
+    ctx.fillText(xLabel, padding.left + plotW / 2, h - 4);
+  }
+  if (yLabel) {
+    ctx.save();
+    ctx.translate(14, padding.top + plotH / 2);
+    ctx.rotate(-Math.PI / 2);
+    ctx.textAlign = 'center';
+    ctx.fillStyle = cssText;
+    ctx.font = '12px -apple-system, sans-serif';
+    ctx.fillText(yLabel, 0, 0);
+    ctx.restore();
+  }
+
+  return { plotW, plotH, padding };
+}
+
+function formatTick(val) {
+  if (Math.abs(val) >= 1000) return (val / 1000).toFixed(0) + 'k';
+  if (Math.abs(val) >= 100) return val.toFixed(0);
+  if (Math.abs(val) >= 10) return val.toFixed(0);
+  if (Math.abs(val) >= 1) return val.toFixed(1);
+  if (val === 0) return '0';
+  return val.toFixed(2);
+}
+
+function plotLine(ctx, data, xArr, yArr, opts = {}) {
+  const {
+    padding = { top: 20, right: 20, bottom: 36, left: 56 },
+    xMin = 0, xMax = 1, yMin = 0, yMax = 1,
+    color = '#0ea5e9', lineWidth = 2,
+  } = opts;
+
+  const plotW = ctx.canvas.width / (window.devicePixelRatio || 1) - padding.left - padding.right;
+  const plotH = ctx.canvas.height / (window.devicePixelRatio || 1) - padding.top - padding.bottom;
+  const w = ctx.canvas.width / (window.devicePixelRatio || 1);
+  const h = ctx.canvas.height / (window.devicePixelRatio || 1);
+
+  const toX = (x) => padding.left + ((x - xMin) / (xMax - xMin)) * plotW;
+  const toY = (y) => h - padding.bottom - ((y - yMin) / (yMax - yMin)) * plotH;
+
+  ctx.strokeStyle = color;
+  ctx.lineWidth = lineWidth;
+  ctx.lineJoin = 'round';
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+
+  let started = false;
+  for (let i = 0; i < xArr.length; i++) {
+    const x = toX(xArr[i]);
+    const y = toY(yArr[i]);
+    if (!started) { ctx.moveTo(x, y); started = true; }
+    else ctx.lineTo(x, y);
+  }
+  ctx.stroke();
+}
+
+// ---------- HH Tab ----------
+function initHH() {
+  const sliders = ['hh-current', 'hh-duration', 'hh-start', 'hh-temp', 'hh-ttx', 'hh-tea'];
+
+  sliders.forEach((id) => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.addEventListener('input', () => {
+      updateHHLabel(id);
+      runHH();
+    });
+  });
+
+  $('#hh-run').addEventListener('click', runHH);
+  $('#hh-reset').addEventListener('click', resetHH);
+  $('#hh-export-csv').addEventListener('click', exportHHCSV);
+  $('#hh-export-json').addEventListener('click', exportHHJSON);
+
+  updateAllHHLabels();
+  runHH();
+}
+
+function updateHHLabel(id) {
+  const el = document.getElementById(id);
+  const valEl = document.getElementById(id + '-val');
+  if (!el || !valEl) return;
+  const v = parseFloat(el.value);
+  switch (id) {
+    case 'hh-current': valEl.textContent = v + ' \u03BCA/cm\u00B2'; break;
+    case 'hh-duration': valEl.textContent = v + ' ms'; break;
+    case 'hh-start': valEl.textContent = v + ' ms'; break;
+    case 'hh-temp': valEl.textContent = v.toFixed(1) + ' \u00B0C'; break;
+    case 'hh-ttx': valEl.textContent = v + '%'; break;
+    case 'hh-tea': valEl.textContent = v + '%'; break;
+  }
+}
+
+function updateAllHHLabels() {
+  ['hh-current', 'hh-duration', 'hh-start', 'hh-temp', 'hh-ttx', 'hh-tea'].forEach(updateHHLabel);
+}
+
+function getHHParams() {
+  return {
+    Iext: parseFloat($('#hh-current').value),
+    pulseDuration: parseFloat($('#hh-duration').value),
+    pulseStart: parseFloat($('#hh-start').value),
+    temperature: parseFloat($('#hh-temp').value),
+    ttxBlock: parseFloat($('#hh-ttx').value) / 100,
+    teaBlock: parseFloat($('#hh-tea').value) / 100,
+    duration: 50,
+    dt: 0.01,
+    Vrest: -65,
+  };
+}
+
+function runHH() {
+  const params = getHHParams();
+  const result = simulate(params);
+  state.hhResult = result;
+  plotHH(result);
+  updateHHStats(result);
+}
+
+function resetHH() {
+  $('#hh-current').value = 10;
+  $('#hh-duration').value = 10;
+  $('#hh-start').value = 5;
+  $('#hh-temp').value = 6.3;
+  $('#hh-ttx').value = 0;
+  $('#hh-tea').value = 0;
+  updateAllHHLabels();
+  runHH();
+}
+
+function plotHH(result) {
+  const { t, V, m, h, n, INa, IK } = result;
+
+  // --- Voltage plot ---
+  const canvasV = $('#hh-plot-v');
+  const { ctx: ctxV, width: wV, height: hV } = setupCanvas(canvasV);
+  const vMin = Math.min(...V) - 5;
+  const vMax = Math.max(...V) + 5;
+  drawAxes(ctxV, wV, hV, {
+    xMin: 0, xMax: t[t.length - 1],
+    yMin: vMin, yMax: vMax,
+    xLabel: 'Time (ms)', yLabel: 'V (mV)',
+  });
+  plotLine(ctxV, null, t, V, {
+    xMin: 0, xMax: t[t.length - 1], yMin: vMin, yMax: vMax,
+    color: getCSSVar('--plot-v'), lineWidth: 2,
+  });
+
+  // Overlay currents (scaled)
+  const iMax = Math.max(...INa.map(Math.abs), ...IK.map(Math.abs), 1);
+  const iScale = (vMax - vMin) / (2 * iMax) * 0.3;
+  const iMid = (vMax + vMin) / 2;
+  const INaScaled = INa.map((v) => iMid - v * iScale);
+  const IKScaled = IK.map((v) => iMid - v * iScale);
+  plotLine(ctxV, null, t, INaScaled, {
+    xMin: 0, xMax: t[t.length - 1], yMin: vMin, yMax: vMax,
+    color: getCSSVar('--plot-ina'), lineWidth: 1.5,
+  });
+  plotLine(ctxV, null, t, IKScaled, {
+    xMin: 0, xMax: t[t.length - 1], yMin: vMin, yMax: vMax,
+    color: getCSSVar('--plot-ik'), lineWidth: 1.5,
+  });
+
+  // --- Gating variables plot ---
+  const canvasG = $('#hh-plot-gates');
+  const { ctx: ctxG, width: wG, height: hG } = setupCanvas(canvasG);
+  drawAxes(ctxG, wG, hG, {
+    xMin: 0, xMax: t[t.length - 1],
+    yMin: 0, yMax: 1,
+    xLabel: 'Time (ms)', yLabel: 'Gate value',
+  });
+  plotLine(ctxG, null, t, m, {
+    xMin: 0, xMax: t[t.length - 1], yMin: 0, yMax: 1,
+    color: getCSSVar('--plot-m'), lineWidth: 2,
+  });
+  plotLine(ctxG, null, t, h, {
+    xMin: 0, xMax: t[t.length - 1], yMin: 0, yMax: 1,
+    color: getCSSVar('--plot-h'), lineWidth: 2,
+  });
+  plotLine(ctxG, null, t, n, {
+    xMin: 0, xMax: t[t.length - 1], yMin: 0, yMax: 1,
+    color: getCSSVar('--plot-n'), lineWidth: 2,
+  });
+
+  // --- Phase portrait (V vs n) ---
+  const canvasP = $('#hh-plot-phase');
+  const { ctx: ctxP, width: wP, height: hP } = setupCanvas(canvasP);
+  drawAxes(ctxP, wP, hP, {
+    xMin: vMin, xMax: vMax,
+    yMin: 0, yMax: 1,
+    xLabel: 'V (mV)', yLabel: 'n (K activation)',
+  });
+  plotLine(ctxP, null, V, n, {
+    xMin: vMin, xMax: vMax, yMin: 0, yMax: 1,
+    color: getCSSVar('--plot-n'), lineWidth: 1.5,
+  });
+}
+
+function updateHHStats(result) {
+  const { t, V, params } = result;
+  const resting = measureRestingPotential(t, V, 2);
+  const peaks = detectPeaks(t, V, 0);
+  const peakV = peaks.length > 0 ? Math.max(...peaks.map((p) => p.voltage)) : Math.max(...V);
+
+  $('#stat-resting').textContent = resting.toFixed(1) + ' mV';
+  $('#stat-peak').textContent = peakV.toFixed(1) + ' mV';
+  $('#stat-count').textContent = peaks.length;
+  $('#stat-q10').textContent = params.tempFactor.toFixed(2) + '\u00D7';
+
+  // Color code
+  $('#stat-resting').className = 'stat-value ' + (resting > -70 && resting < -60 ? 'good' : 'warn');
+  $('#stat-peak').className = 'stat-value ' + (peakV > 25 ? 'good' : peakV > 0 ? 'warn' : 'bad');
+}
+
+function exportHHCSV() {
+  if (!state.hhResult) return;
+  const csv = hhToCSV(state.hhResult);
+  downloadFile(csv, 'synapsetrace-hh-trace.csv', 'text/csv');
+}
+
+function exportHHJSON() {
+  if (!state.hhResult) return;
+  const pkg = buildExportPackage('hodgkin-huxley', state.hhResult, {
+    description: 'HH squid axon simulation with current clamp',
+  });
+  downloadFile(toJSON(pkg), 'synapsetrace-hh-trace.json', 'application/json');
+}
+
+// ---------- Axon Tab ----------
+function initAxon() {
+  const sliders = ['axon-nodes', 'axon-internode', 'axon-diameter', 'axon-myelin', 'axon-demy-start', 'axon-demy-extent'];
+
+  sliders.forEach((id) => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.addEventListener('input', () => {
+      updateAxonLabel(id);
+      runAxon();
+    });
+  });
+
+  $('#axon-run').addEventListener('click', runAxon);
+  $('#axon-reset').addEventListener('click', resetAxon);
+  $('#axon-export-csv').addEventListener('click', exportAxonCSV);
+  $('#axon-export-json').addEventListener('click', exportAxonJSON);
+
+  updateAllAxonLabels();
+  runAxon();
+}
+
+function updateAxonLabel(id) {
+  const el = document.getElementById(id);
+  const valEl = document.getElementById(id + '-val');
+  if (!el || !valEl) return;
+  const v = parseFloat(el.value);
+  switch (id) {
+    case 'axon-nodes': valEl.textContent = v; break;
+    case 'axon-internode': valEl.textContent = v + ' \u03BCm'; break;
+    case 'axon-diameter': valEl.textContent = v + ' \u03BCm'; break;
+    case 'axon-myelin': valEl.textContent = v + '%'; break;
+    case 'axon-demy-start': valEl.textContent = v; break;
+    case 'axon-demy-extent': valEl.textContent = v + (v === 1 ? ' internode' : ' internodes'); break;
+  }
+}
+
+function updateAllAxonLabels() {
+  ['axon-nodes', 'axon-internode', 'axon-diameter', 'axon-myelin', 'axon-demy-start', 'axon-demy-extent'].forEach(updateAxonLabel);
+}
+
+function getAxonParams() {
+  return {
+    numNodes: parseInt($('#axon-nodes').value, 10),
+    internodeLength: parseFloat($('#axon-internode').value),
+    axonDiameter: parseFloat($('#axon-diameter').value),
+    myelinIntegrity: parseFloat($('#axon-myelin').value) / 100,
+    demyelinationStart: parseInt($('#axon-demy-start').value, 10),
+    demyelinationExtent: parseInt($('#axon-demy-extent').value, 10),
+    stimulusCurrent: 20000,
+    duration: 30,
+    dt: 0.005,
+  };
+}
+
+function runAxon() {
+  const params = getAxonParams();
+  const result = simulateAxon(params);
+  state.axonResult = result;
+  plotAxon(result);
+  updateAxonStats(result);
+}
+
+function resetAxon() {
+  $('#axon-nodes').value = 11;
+  $('#axon-internode').value = 200;
+  $('#axon-diameter').value = 10;
+  $('#axon-myelin').value = 100;
+  $('#axon-demy-start').value = 2;
+  $('#axon-demy-extent').value = 3;
+  updateAllAxonLabels();
+  runAxon();
+}
+
+function plotAxon(result) {
+  const { t, nodeVoltages, compartments, V, params } = result;
+  const numNodes = nodeVoltages.length;
+
+  // --- Node voltage traces ---
+  const canvas = $('#axon-plot-nodes');
+  const { ctx, width: w, height: h } = setupCanvas(canvas);
+
+  let vMin = Infinity, vMax = -Infinity;
+  for (const nv of nodeVoltages) {
+    for (let i = 0; i < nv.length; i++) {
+      if (nv[i] < vMin) vMin = nv[i];
+      if (nv[i] > vMax) vMax = nv[i];
+    }
+  }
+  vMin = Math.min(vMin - 5, -80);
+  vMax = Math.max(vMax + 5, 40);
+
+  drawAxes(ctx, w, h, {
+    xMin: 0, xMax: t[t.length - 1],
+    yMin: vMin, yMax: vMax,
+    xLabel: 'Time (ms)', yLabel: 'V (mV)',
+  });
+
+  // Color gradient from blue (node 0) to red (last node)
+  const colors = [];
+  for (let i = 0; i < numNodes; i++) {
+    const frac = numNodes > 1 ? i / (numNodes - 1) : 0;
+    const r = Math.round(14 + frac * 230);
+    const g = Math.round(165 - frac * 100);
+    const b = Math.round(233 - frac * 180);
+    colors.push(`rgb(${r},${g},${b})`);
+  }
+
+  for (let i = 0; i < numNodes; i++) {
+    plotLine(ctx, null, t, nodeVoltages[i], {
+      xMin: 0, xMax: t[t.length - 1], yMin: vMin, yMax: vMax,
+      color: colors[i], lineWidth: 1.5,
+    });
+  }
+
+  // Update legend
+  const legend = $('#axon-legend');
+  legend.innerHTML = '';
+  const maxLegend = Math.min(numNodes, 6);
+  for (let i = 0; i < maxLegend; i++) {
+    const item = document.createElement('span');
+    item.className = 'legend-item';
+    item.innerHTML = `<span class="legend-swatch" style="background:${colors[i]}"></span>Node ${i}`;
+    legend.appendChild(item);
+  }
+  if (numNodes > maxLegend) {
+    const item = document.createElement('span');
+    item.className = 'legend-item';
+    item.textContent = `... +${numNodes - maxLegend} more`;
+    legend.appendChild(item);
+  }
+
+  // --- Heatmap ---
+  const canvasH = $('#axon-plot-heatmap');
+  const { ctx: ctxH, width: wH, height: hH } = setupCanvas(canvasH);
+  drawHeatmap(ctxH, wH, hH, V, compartments, t);
+}
+
+function drawHeatmap(ctx, w, h, V, compartments, t) {
+  const padding = { top: 20, right: 20, bottom: 36, left: 56 };
+  const plotW = w - padding.left - padding.right;
+  const plotH = h - padding.top - padding.bottom;
+
+  ctx.clearRect(0, 0, w, h);
+
+  const numComps = compartments.length;
+  const numSteps = t.length;
+  const cellW = plotW / numSteps;
+  const cellH = plotH / numComps;
+
+  // Find global min/max for color scaling
+  let vMin = Infinity, vMax = -Infinity;
+  for (const arr of V) {
+    for (let i = 0; i < arr.length; i++) {
+      if (arr[i] < vMin) vMin = arr[i];
+      if (arr[i] > vMax) vMax = arr[i];
+    }
+  }
+
+  // Draw heatmap cells (subsample for performance)
+  const xStep = Math.max(1, Math.floor(numSteps / 200));
+  for (let ci = 0; ci < numComps; ci++) {
+    for (let si = 0; si < numSteps; si += xStep) {
+      const val = V[ci][si];
+      const norm = (val - vMin) / (vMax - vMin);
+      // Blue (rest) -> red (peak) colormap
+      const r = Math.round(255 * Math.max(0, norm * 2 - 0.5));
+      const g = Math.round(255 * (1 - Math.abs(norm - 0.5) * 2));
+      const b = Math.round(255 * Math.max(0, 0.5 - norm * 2 + 0.5));
+      ctx.fillStyle = `rgb(${r},${g},${b})`;
+      ctx.fillRect(
+        padding.left + si * cellW,
+        padding.top + (numComps - 1 - ci) * cellH,
+        cellW * xStep + 0.5,
+        cellH + 0.5
+      );
+    }
+  }
+
+  // Axes
+  const cssAxis = getCSSVar('--plot-axis');
+  const cssText = getCSSVar('--text-muted');
+  ctx.strokeStyle = cssAxis;
+  ctx.lineWidth = 1;
+  ctx.strokeRect(padding.left, padding.top, plotW, plotH);
+
+  ctx.fillStyle = cssText;
+  ctx.font = '11px -apple-system, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('Time (ms)', padding.left + plotW / 2, h - 4);
+
+  ctx.save();
+  ctx.translate(14, padding.top + plotH / 2);
+  ctx.rotate(-Math.PI / 2);
+  ctx.textAlign = 'center';
+  ctx.fillText('Compartment', 0, 0);
+  ctx.restore();
+
+  // Time labels
+  ctx.textAlign = 'center';
+  const tMax = t[t.length - 1];
+  for (let i = 0; i <= 5; i++) {
+    const x = padding.left + (i / 5) * plotW;
+    ctx.fillText((i / 5 * tMax).toFixed(0), x, h - padding.bottom + 16);
+  }
+}
+
+function updateAxonStats(result) {
+  const { conductionVelocity, activationTimes, blockOccurred, params } = result;
+  const activated = activationTimes.filter((t) => t >= 0).length;
+
+  $('#stat-cv').textContent = conductionVelocity > 0
+    ? conductionVelocity.toFixed(1) + ' m/s'
+    : 'Block';
+  $('#stat-cv').className = 'stat-value ' + (conductionVelocity > 10 ? 'good' : conductionVelocity > 0 ? 'warn' : 'bad');
+
+  $('#stat-activated').textContent = activated + ' / ' + params.numNodes;
+  $('#stat-activated').className = 'stat-value ' + (activated === params.numNodes ? 'good' : activated > 0 ? 'warn' : 'bad');
+
+  $('#stat-block').textContent = blockOccurred ? 'YES' : 'No';
+  $('#stat-block').className = 'stat-value ' + (blockOccurred ? 'bad' : 'good');
+
+  const safety = computeSafetyFactor(result, 1);
+  $('#stat-safety').textContent = safety === Infinity ? 'N/A' : safety.toFixed(2);
+  $('#stat-safety').className = 'stat-value ' + (safety > 1 ? 'good' : 'bad');
+}
+
+function exportAxonCSV() {
+  if (!state.axonResult) return;
+  const csv = axonToCSV(state.axonResult);
+  downloadFile(csv, 'synapsetrace-axon-trace.csv', 'text/csv');
+}
+
+function exportAxonJSON() {
+  if (!state.axonResult) return;
+  const pkg = buildExportPackage('myelinated-axon', state.axonResult, {
+    description: 'Multi-compartment myelinated axon saltatory conduction',
+  });
+  downloadFile(toJSON(pkg), 'synapsetrace-axon-trace.json', 'application/json');
+}
+
+// ---------- STDP Tab ----------
+function initSTDP() {
+  const sliders = ['stdp-aplus', 'stdp-aminus', 'stdp-tauplus', 'stdp-tauminus', 'stdp-dt', 'stdp-pairings'];
+
+  sliders.forEach((id) => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.addEventListener('input', () => {
+      updateSTDPLabel(id);
+      runSTDP();
+    });
+  });
+
+  $('#stdp-run').addEventListener('click', runSTDP);
+  $('#stdp-reset').addEventListener('click', resetSTDP);
+  $('#stdp-export-csv').addEventListener('click', exportSTDPCSV);
+  $('#stdp-export-json').addEventListener('click', exportSTDPJSON);
+
+  updateAllSTDPLabels();
+  runSTDP();
+}
+
+function updateSTDPLabel(id) {
+  const el = document.getElementById(id);
+  const valEl = document.getElementById(id + '-val');
+  if (!el || !valEl) return;
+  const v = parseFloat(el.value);
+  switch (id) {
+    case 'stdp-aplus': valEl.textContent = v.toFixed(4); break;
+    case 'stdp-aminus': valEl.textContent = v.toFixed(4); break;
+    case 'stdp-tauplus': valEl.textContent = v + ' ms'; break;
+    case 'stdp-tauminus': valEl.textContent = v + ' ms'; break;
+    case 'stdp-dt':
+      valEl.textContent = (v > 0 ? '+' : '') + v + ' ms (' + (v > 0 ? 'LTP' : v < 0 ? 'LTD' : 'none') + ')';
+      break;
+    case 'stdp-pairings': valEl.textContent = v; break;
+  }
+}
+
+function updateAllSTDPLabels() {
+  ['stdp-aplus', 'stdp-aminus', 'stdp-tauplus', 'stdp-tauminus', 'stdp-dt', 'stdp-pairings'].forEach(updateSTDPLabel);
+}
+
+function getSTDPParams() {
+  return {
+    Aplus: parseFloat($('#stdp-aplus').value),
+    Aminus: parseFloat($('#stdp-aminus').value),
+    tauPlus: parseFloat($('#stdp-tauplus').value),
+    tauMinus: parseFloat($('#stdp-tauminus').value),
+  };
+}
+
+function runSTDP() {
+  const params = getSTDPParams();
+  const pairingDt = parseFloat($('#stdp-dt').value);
+  const numPairings = parseInt($('#stdp-pairings').value, 10);
+
+  // STDP window curve
+  const curve = stdpCurve({ dtMin: -100, dtMax: 100, dtStep: 1, params });
+  state.stdpCurveData = curve;
+
+  // Weight evolution
+  const trace = simulatePairingProtocol({
+    pairingDt,
+    numPairings,
+    params,
+    wInitial: 0.5,
+  });
+  state.stdpResult = { ...trace, pairingDt, params };
+
+  plotSTDP(curve, trace, pairingDt);
+  updateSTDPStats(trace, pairingDt);
+}
+
+function resetSTDP() {
+  $('#stdp-aplus').value = 0.005;
+  $('#stdp-aminus').value = 0.00525;
+  $('#stdp-tauplus').value = 17;
+  $('#stdp-tauminus').value = 34;
+  $('#stdp-dt').value = 10;
+  $('#stdp-pairings').value = 60;
+  updateAllSTDPLabels();
+  runSTDP();
+}
+
+function plotSTDP(curve, trace, pairingDt) {
+  // --- STDP window ---
+  const canvasW = $('#stdp-plot-window');
+  const { ctx: ctxW, width: wW, height: hW } = setupCanvas(canvasW);
+
+  const dWMax = Math.max(...curve.dW.map(Math.abs)) * 1.1;
+  drawAxes(ctxW, wW, hW, {
+    xMin: -100, xMax: 100,
+    yMin: -dWMax, yMax: dWMax,
+    xLabel: 'dt = t_post - t_pre (ms)', yLabel: 'dW',
+  });
+
+  // Split into LTP (dt>0) and LTD (dt<0) for coloring
+  const ltpDt = [], ltpDW = [], ltdDt = [], ltdDW = [];
+  for (let i = 0; i < curve.dt.length; i++) {
+    if (curve.dt[i] > 0) { ltpDt.push(curve.dt[i]); ltpDW.push(curve.dW[i]); }
+    else if (curve.dt[i] < 0) { ltdDt.push(curve.dt[i]); ltdDW.push(curve.dW[i]); }
+  }
+
+  plotLine(ctxW, null, ltdDt, ltdDW, {
+    xMin: -100, xMax: 100, yMin: -dWMax, yMax: dWMax,
+    color: getCSSVar('--plot-ltd'), lineWidth: 2.5,
+  });
+  plotLine(ctxW, null, ltpDt, ltpDW, {
+    xMin: -100, xMax: 100, yMin: -dWMax, yMax: dWMax,
+    color: getCSSVar('--plot-ltp'), lineWidth: 2.5,
+  });
+
+  // Mark current pairing dt
+  const dWCurrent = stdpWindow(pairingDt, trace.params);
+  const cssAccent = getCSSVar('--accent');
+  const padding = { top: 20, right: 20, bottom: 36, left: 56 };
+  const plotW = wW - padding.left - padding.right;
+  const plotH = hW - padding.top - padding.bottom;
+  const markX = padding.left + ((pairingDt - (-100)) / 200) * plotW;
+  const markY = hW - padding.bottom - ((dWCurrent - (-dWMax)) / (2 * dWMax)) * plotH;
+
+  ctxW.fillStyle = cssAccent;
+  ctxW.beginPath();
+  ctxW.arc(markX, markY, 6, 0, Math.PI * 2);
+  ctxW.fill();
+  ctxW.strokeStyle = getCSSVar('--bg-elevated');
+  ctxW.lineWidth = 2;
+  ctxW.stroke();
+
+  // --- Weight evolution ---
+  const canvasE = $('#stdp-plot-weight');
+  const { ctx: ctxE, width: wE, height: hE } = setupCanvas(canvasE);
+
+  const wMin = Math.min(...trace.weightTrace) - 0.05;
+  const wMax = Math.max(...trace.weightTrace) + 0.05;
+  drawAxes(ctxE, wE, hE, {
+    xMin: 0, xMax: trace.pairingIndex[trace.pairingIndex.length - 1],
+    yMin: Math.max(0, wMin), yMax: Math.min(1, wMax),
+    xLabel: 'Pairing #', yLabel: 'Synaptic weight',
+  });
+
+  const weightColor = trace.totalChange > 0
+    ? getCSSVar('--plot-ltp')
+    : trace.totalChange < 0 ? getCSSVar('--plot-ltd') : getCSSVar('--plot-axis');
+
+  plotLine(ctxE, null, trace.pairingIndex, trace.weightTrace, {
+    xMin: 0, xMax: trace.pairingIndex[trace.pairingIndex.length - 1],
+    yMin: Math.max(0, wMin), yMax: Math.min(1, wMax),
+    color: weightColor, lineWidth: 2.5,
+  });
+}
+
+function updateSTDPStats(trace, pairingDt) {
+  const initial = trace.weightTrace[0];
+  const final = trace.finalWeight;
+  const change = trace.totalChange;
+
+  $('#stat-w-init').textContent = initial.toFixed(4);
+  $('#stat-w-final').textContent = final.toFixed(4);
+  $('#stat-w-change').textContent = (change > 0 ? '+' : '') + change.toFixed(4);
+
+  const type = pairingDt > 0 ? 'LTP' : pairingDt < 0 ? 'LTD' : 'None';
+  $('#stat-w-type').textContent = type;
+
+  $('#stat-w-change').className = 'stat-value ' + (change > 0 ? 'good' : change < 0 ? 'bad' : '');
+  $('#stat-w-type').className = 'stat-value ' + (type === 'LTP' ? 'good' : type === 'LTD' ? 'bad' : '');
+}
+
+function exportSTDPCSV() {
+  if (!state.stdpCurveData || !state.stdpResult) return;
+  const curveCSV = stdpCurveToCSV(state.stdpCurveData);
+  const traceCSV = stdpTraceToCSV(state.stdpResult);
+  const combined = '# STDP Window Curve\n' + curveCSV + '\n\n# Weight Evolution\n' + traceCSV;
+  downloadFile(combined, 'synapsetrace-stdp.csv', 'text/csv');
+}
+
+function exportSTDPJSON() {
+  if (!state.stdpResult) return;
+  const pkg = buildExportPackage('stdp', {
+    curve: state.stdpCurveData,
+    trace: state.stdpResult,
+  }, {
+    description: 'Bi & Poo STDP window and pairing protocol weight evolution',
+  });
+  downloadFile(toJSON(pkg), 'synapsetrace-stdp.json', 'application/json');
+}
+
+// ---------- Guided Demo ----------
+const DEMO_STEPS = [
+  {
+    title: 'Welcome to SynapseTrace',
+    body: 'This guided tour walks through six key experiments demonstrating the scientific depth of this simulator. Each step auto-configures the controls and runs the simulation so you can see the results immediately.',
+    tab: null,
+    action: null,
+    highlight: null,
+  },
+  {
+    title: 'Resting State & Action Potential',
+    body: 'The Hodgkin-Huxley model reproduces the classic squid giant axon action potential. With a 10 uA/cm^2 current pulse, the membrane depolarizes from -65 mV to over +40 mV, then repolarizes. This is the foundation of all neural signaling.',
+    tab: 'hh',
+    action: () => {
+      $('#hh-current').value = 10;
+      $('#hh-duration').value = 10;
+      $('#hh-start').value = 5;
+      $('#hh-temp').value = 6.3;
+      $('#hh-ttx').value = 0;
+      $('#hh-tea').value = 0;
+      updateAllHHLabels();
+      runHH();
+    },
+    highlight: '#panel-hh .plot-card',
+  },
+  {
+    title: 'TTX Blocks Sodium Channels',
+    body: 'Tetrodotoxin (TTX) is a potent Na+ channel blocker from pufferfish. Slide TTX to 100% and the action potential is completely abolished - the membrane cannot depolarize without functional sodium channels. This demonstrates the critical role of Na+ influx in the AP upstroke.',
+    tab: 'hh',
+    action: () => {
+      $('#hh-current').value = 20;
+      $('#hh-ttx').value = 100;
+      updateAllHHLabels();
+      runHH();
+    },
+    highlight: '#hh-ttx',
+  },
+  {
+    title: 'Demyelination Causes Conduction Block',
+    body: 'In multiple sclerosis, myelin degradation slows and eventually blocks action potential propagation. Reduce myelin integrity to 30% and watch conduction velocity drop and nodes fail to activate. The safety factor falls below 1, meaning the axial current cannot reach threshold at the next node.',
+    tab: 'axon',
+    action: () => {
+      $('#axon-myelin').value = 30;
+      $('#axon-demy-start').value = 2;
+      $('#axon-demy-extent').value = 3;
+      updateAllAxonLabels();
+      runAxon();
+    },
+    highlight: '#panel-axon .plot-card',
+  },
+  {
+    title: 'STDP: Timing Determines Direction',
+    body: 'Spike-Timing-Dependent Plasticity (Bi & Poo, 1998): when the presynaptic spike precedes the postsynaptic spike (dt > 0), the synapse potentiates (LTP). When the order is reversed (dt < 0), it depresses (LTD). Slide dt from +10 to -10 and watch the weight evolution flip direction.',
+    tab: 'stdp',
+    action: () => {
+      $('#stdp-dt').value = 10;
+      updateAllSTDPLabels();
+      runSTDP();
+    },
+    highlight: '#panel-stdp .plot-card',
+  },
+  {
+    title: 'Export Your Data',
+    body: 'Every simulation can be exported as CSV or JSON for further analysis. The export includes full time series, parameters, and metadata. All computation runs locally in your browser - no data ever leaves your device. Try the export buttons on any tab.',
+    tab: null,
+    action: null,
+    highlight: '.button-row',
+  },
+];
+
+function initDemo() {
+  $('#demo-btn').addEventListener('click', startDemo);
+  $('#demo-close').addEventListener('click', endDemo);
+  $('#demo-next').addEventListener('click', nextDemoStep);
+  $('#demo-prev').addEventListener('click', prevDemoStep);
+
+  // Close on backdrop click
+  $('.demo-backdrop').addEventListener('click', endDemo);
+
+  // Keyboard navigation
+  document.addEventListener('keydown', (e) => {
+    if (!state.demoActive) return;
+    if (e.key === 'Escape') endDemo();
+    if (e.key === 'ArrowRight') nextDemoStep();
+    if (e.key === 'ArrowLeft') prevDemoStep();
+  });
+}
+
+function startDemo() {
+  state.demoActive = true;
+  state.demoStep = 0;
+  $('#demo-overlay').hidden = false;
+  showDemoStep(0);
+}
+
+function endDemo() {
+  state.demoActive = false;
+  $('#demo-overlay').hidden = true;
+  clearDemoHighlight();
+}
+
+function nextDemoStep() {
+  if (state.demoStep < DEMO_STEPS.length - 1) {
+    state.demoStep++;
+    showDemoStep(state.demoStep);
+  } else {
+    endDemo();
+  }
+}
+
+function prevDemoStep() {
+  if (state.demoStep > 0) {
+    state.demoStep--;
+    showDemoStep(state.demoStep);
+  }
+}
+
+function showDemoStep(index) {
+  const step = DEMO_STEPS[index];
+
+  $('#demo-step-badge').textContent = `Step ${index + 1} of ${DEMO_STEPS.length}`;
+  $('#demo-title').textContent = step.title;
+  $('#demo-body').textContent = step.body;
+  $('#demo-progress-bar').style.width = ((index + 1) / DEMO_STEPS.length * 100) + '%';
+
+  $('#demo-prev').style.visibility = index === 0 ? 'hidden' : 'visible';
+  $('#demo-next').textContent = index === DEMO_STEPS.length - 1 ? 'Finish' : 'Next';
+
+  // Switch tab if needed
+  if (step.tab && step.tab !== state.activeTab) {
+    const tabBtn = document.querySelector(`.tab[data-tab="${step.tab}"]`);
+    if (tabBtn) tabBtn.click();
+  }
+
+  // Run the step's action
+  if (step.action) {
+    setTimeout(step.action, 100);
+  }
+
+  // Highlight target
+  clearDemoHighlight();
+  if (step.highlight) {
+    setTimeout(() => {
+      const el = document.querySelector(step.highlight);
+      if (el) el.classList.add('demo-highlight');
+    }, 200);
+  }
+}
+
+function clearDemoHighlight() {
+  $$('.demo-highlight').forEach((el) => el.classList.remove('demo-highlight'));
+}
+
+// ---------- Refresh ----------
+function refreshAllPlots() {
+  if (state.activeTab === 'hh' && state.hhResult) plotHH(state.hhResult);
+  if (state.activeTab === 'axon' && state.axonResult) plotAxon(state.axonResult);
+  if (state.activeTab === 'stdp' && state.stdpResult && state.stdpCurveData) {
+    plotSTDP(state.stdpCurveData, state.stdpResult, state.stdpResult.pairingDt);
+  }
+}
+
+// ---------- Resize handling ----------
+let resizeTimer = null;
+window.addEventListener('resize', () => {
+  clearTimeout(resizeTimer);
+  resizeTimer = setTimeout(refreshAllPlots, 150);
+});
+
+// ---------- Service Worker ----------
+function registerSW() {
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('sw.js').catch(() => {
+      // SW registration failed (e.g., file:// protocol) - app still works
+    });
+  }
+}
+
+// ---------- Init ----------
+function init() {
+  initTheme();
+  initTabs();
+  initHH();
+  initAxon();
+  initSTDP();
+  initDemo();
+  registerSW();
+}
+
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', init);
+} else {
+  init();
+}

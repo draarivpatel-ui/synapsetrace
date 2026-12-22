@@ -1,0 +1,408 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="description" content="SynapseTrace: Interactive Patch-Clamp, Myelinated Axon Conduction & STDP Plasticity Lab. Zero-backend, offline-first neuroscience simulator.">
+  <meta name="theme-color" content="#0f172a">
+  <title>SynapseTrace | NeuroQuest</title>
+  <link rel="stylesheet" href="styles.css">
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='14' fill='%230ea5e9'/%3E%3Cpath d='M8 16h4l2-6 4 12 2-6h4' stroke='white' stroke-width='2' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+</head>
+<body>
+  <div id="app">
+    <!-- Header -->
+    <header class="header">
+      <div class="header-left">
+        <svg class="logo" viewBox="0 0 32 32" width="32" height="32" aria-hidden="true">
+          <circle cx="16" cy="16" r="14" fill="currentColor" opacity="0.15"/>
+          <path d="M6 16h5l2-7 5 14 3-7h5" stroke="currentColor" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        <div>
+          <h1 class="title">SynapseTrace</h1>
+          <p class="subtitle">Patch-Clamp &middot; Saltatory Conduction &middot; STDP Lab</p>
+        </div>
+      </div>
+      <div class="header-right">
+        <button id="theme-toggle" class="btn-icon" aria-label="Toggle dark mode" title="Toggle theme">
+          <svg class="icon-sun" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg>
+          <svg class="icon-moon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+        </button>
+        <button id="demo-btn" class="btn btn-primary" aria-label="Start guided demo">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+          Guided Demo
+        </button>
+      </div>
+    </header>
+
+    <!-- Tab Navigation -->
+    <nav class="tabs" role="tablist">
+      <button class="tab active" data-tab="hh" role="tab" aria-selected="true">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4l3-9 4 18 3-9h4"/></svg>
+        <span>Patch Clamp</span>
+      </button>
+      <button class="tab" data-tab="axon" role="tab" aria-selected="false">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="4" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="20" cy="12" r="2"/><path d="M6 12h4M14 12h4"/></svg>
+        <span>Myelinated Axon</span>
+      </button>
+      <button class="tab" data-tab="stdp" role="tab" aria-selected="false">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17l6-6 4 4 8-8"/><path d="M14 7h7v7"/></svg>
+        <span>STDP Plasticity</span>
+      </button>
+    </nav>
+
+    <!-- Main Content -->
+    <main class="main">
+
+      <!-- ========== HH PATCH CLAMP TAB ========== -->
+      <section id="panel-hh" class="panel active" role="tabpanel">
+        <div class="panel-grid">
+          <!-- Controls -->
+          <aside class="controls">
+            <h2 class="section-title">Stimulus Protocol</h2>
+
+            <div class="control-group">
+              <label class="control-label" for="hh-current">
+                Injected Current <span class="control-value" id="hh-current-val">10 &mu;A/cm&sup2;</span>
+              </label>
+              <input type="range" id="hh-current" min="0" max="50" step="1" value="10">
+            </div>
+
+            <div class="control-group">
+              <label class="control-label" for="hh-duration">
+                Pulse Duration <span class="control-value" id="hh-duration-val">10 ms</span>
+              </label>
+              <input type="range" id="hh-duration" min="1" max="30" step="1" value="10">
+            </div>
+
+            <div class="control-group">
+              <label class="control-label" for="hh-start">
+                Pulse Onset <span class="control-value" id="hh-start-val">5 ms</span>
+              </label>
+              <input type="range" id="hh-start" min="0" max="20" step="1" value="5">
+            </div>
+
+            <h2 class="section-title">Temperature</h2>
+
+            <div class="control-group">
+              <label class="control-label" for="hh-temp">
+                Temperature <span class="control-value" id="hh-temp-val">6.3 &deg;C</span>
+              </label>
+              <input type="range" id="hh-temp" min="0" max="40" step="0.1" value="6.3">
+            </div>
+
+            <h2 class="section-title">Pharmacology</h2>
+
+            <div class="control-group">
+              <label class="control-label" for="hh-ttx">
+                TTX (Na&sup; block) <span class="control-value" id="hh-ttx-val">0%</span>
+              </label>
+              <input type="range" id="hh-ttx" min="0" max="100" step="1" value="0">
+            </div>
+
+            <div class="control-group">
+              <label class="control-label" for="hh-tea">
+                TEA (K&sup; block) <span class="control-value" id="hh-tea-val">0%</span>
+              </label>
+              <input type="range" id="hh-tea" min="0" max="100" step="1" value="0">
+            </div>
+
+            <div class="button-row">
+              <button id="hh-run" class="btn btn-primary">Run Simulation</button>
+              <button id="hh-reset" class="btn btn-secondary">Reset</button>
+            </div>
+
+            <div class="button-row">
+              <button id="hh-export-csv" class="btn btn-ghost">Export CSV</button>
+              <button id="hh-export-json" class="btn btn-ghost">Export JSON</button>
+            </div>
+          </aside>
+
+          <!-- Plots -->
+          <div class="plots">
+            <div class="plot-card">
+              <div class="plot-header">
+                <h3>Membrane Potential</h3>
+                <div class="plot-legend">
+                  <span class="legend-item"><span class="legend-swatch" style="background:var(--plot-v)"></span>V (mV)</span>
+                  <span class="legend-item"><span class="legend-swatch" style="background:var(--plot-ina)"></span>I<sub>Na</sub></span>
+                  <span class="legend-item"><span class="legend-swatch" style="background:var(--plot-ik)"></span>I<sub>K</sub></span>
+                </div>
+              </div>
+              <canvas id="hh-plot-v" class="plot-canvas" height="280"></canvas>
+            </div>
+
+            <div class="plot-card">
+              <div class="plot-header">
+                <h3>Gating Variables</h3>
+                <div class="plot-legend">
+                  <span class="legend-item"><span class="legend-swatch" style="background:var(--plot-m)"></span>m (Na act)</span>
+                  <span class="legend-item"><span class="legend-swatch" style="background:var(--plot-h)"></span>h (Na inact)</span>
+                  <span class="legend-item"><span class="legend-swatch" style="background:var(--plot-n)"></span>n (K act)</span>
+                </div>
+              </div>
+              <canvas id="hh-plot-gates" class="plot-canvas" height="220"></canvas>
+            </div>
+
+            <div class="plot-card">
+              <div class="plot-header">
+                <h3>Phase Portrait (V vs n)</h3>
+              </div>
+              <canvas id="hh-plot-phase" class="plot-canvas" height="280"></canvas>
+            </div>
+
+            <div class="stats-row" id="hh-stats">
+              <div class="stat-card">
+                <span class="stat-label">Resting V</span>
+                <span class="stat-value" id="stat-resting">--</span>
+              </div>
+              <div class="stat-card">
+                <span class="stat-label">AP Peak</span>
+                <span class="stat-value" id="stat-peak">--</span>
+              </div>
+              <div class="stat-card">
+                <span class="stat-label">AP Count</span>
+                <span class="stat-value" id="stat-count">--</span>
+              </div>
+              <div class="stat-card">
+                <span class="stat-label">Temp Factor</span>
+                <span class="stat-value" id="stat-q10">--</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ========== AXON TAB ========== -->
+      <section id="panel-axon" class="panel" role="tabpanel">
+        <div class="panel-grid">
+          <aside class="controls">
+            <h2 class="section-title">Axon Geometry</h2>
+
+            <div class="control-group">
+              <label class="control-label" for="axon-nodes">
+                Nodes of Ranvier <span class="control-value" id="axon-nodes-val">11</span>
+              </label>
+              <input type="range" id="axon-nodes" min="5" max="21" step="2" value="11">
+            </div>
+
+            <div class="control-group">
+              <label class="control-label" for="axon-internode">
+                Internode Length <span class="control-value" id="axon-internode-val">200 &mu;m</span>
+              </label>
+              <input type="range" id="axon-internode" min="50" max="500" step="10" value="200">
+            </div>
+
+            <div class="control-group">
+              <label class="control-label" for="axon-diameter">
+                Axon Diameter <span class="control-value" id="axon-diameter-val">10 &mu;m</span>
+              </label>
+              <input type="range" id="axon-diameter" min="2" max="20" step="1" value="10">
+            </div>
+
+            <h2 class="section-title">Demyelination (MS Model)</h2>
+
+            <div class="control-group">
+              <label class="control-label" for="axon-myelin">
+                Myelin Integrity <span class="control-value" id="axon-myelin-val">100%</span>
+              </label>
+              <input type="range" id="axon-myelin" min="0" max="100" step="5" value="100">
+            </div>
+
+            <div class="control-group">
+              <label class="control-label" for="axon-demy-start">
+                Lesion Start Node <span class="control-value" id="axon-demy-start-val">2</span>
+              </label>
+              <input type="range" id="axon-demy-start" min="0" max="10" step="1" value="2">
+            </div>
+
+            <div class="control-group">
+              <label class="control-label" for="axon-demy-extent">
+                Lesion Extent <span class="control-value" id="axon-demy-extent-val">3 internodes</span>
+              </label>
+              <input type="range" id="axon-demy-extent" min="0" max="8" step="1" value="3">
+            </div>
+
+            <div class="button-row">
+              <button id="axon-run" class="btn btn-primary">Run Simulation</button>
+              <button id="axon-reset" class="btn btn-secondary">Reset</button>
+            </div>
+
+            <div class="button-row">
+              <button id="axon-export-csv" class="btn btn-ghost">Export CSV</button>
+              <button id="axon-export-json" class="btn btn-ghost">Export JSON</button>
+            </div>
+          </aside>
+
+          <div class="plots">
+            <div class="plot-card">
+              <div class="plot-header">
+                <h3>Saltatory Conduction: Node Voltages</h3>
+                <div class="plot-legend" id="axon-legend"></div>
+              </div>
+              <canvas id="axon-plot-nodes" class="plot-canvas" height="300"></canvas>
+            </div>
+
+            <div class="plot-card">
+              <div class="plot-header">
+                <h3>Axon Heatmap (Space-Time)</h3>
+              </div>
+              <canvas id="axon-plot-heatmap" class="plot-canvas" height="200"></canvas>
+            </div>
+
+            <div class="stats-row" id="axon-stats">
+              <div class="stat-card">
+                <span class="stat-label">Conduction Velocity</span>
+                <span class="stat-value" id="stat-cv">--</span>
+              </div>
+              <div class="stat-card">
+                <span class="stat-label">Nodes Activated</span>
+                <span class="stat-value" id="stat-activated">--</span>
+              </div>
+              <div class="stat-card">
+                <span class="stat-label">Conduction Block</span>
+                <span class="stat-value" id="stat-block">--</span>
+              </div>
+              <div class="stat-card">
+                <span class="stat-label">Safety Factor</span>
+                <span class="stat-value" id="stat-safety">--</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ========== STDP TAB ========== -->
+      <section id="panel-stdp" class="panel" role="tabpanel">
+        <div class="panel-grid">
+          <aside class="controls">
+            <h2 class="section-title">STDP Window (Bi &amp; Poo)</h2>
+
+            <div class="control-group">
+              <label class="control-label" for="stdp-aplus">
+                A+ (LTP amplitude) <span class="control-value" id="stdp-aplus-val">0.005</span>
+              </label>
+              <input type="range" id="stdp-aplus" min="0.001" max="0.02" step="0.001" value="0.005">
+            </div>
+
+            <div class="control-group">
+              <label class="control-label" for="stdp-aminus">
+                A- (LTD amplitude) <span class="control-value" id="stdp-aminus-val">0.00525</span>
+              </label>
+              <input type="range" id="stdp-aminus" min="0.001" max="0.02" step="0.001" value="0.00525">
+            </div>
+
+            <div class="control-group">
+              <label class="control-label" for="stdp-tauplus">
+                &tau;+ (LTP tau) <span class="control-value" id="stdp-tauplus-val">17 ms</span>
+              </label>
+              <input type="range" id="stdp-tauplus" min="5" max="50" step="1" value="17">
+            </div>
+
+            <div class="control-group">
+              <label class="control-label" for="stdp-tauminus">
+                &tau;- (LTD tau) <span class="control-value" id="stdp-tauminus-val">34 ms</span>
+              </label>
+              <input type="range" id="stdp-tauminus" min="5" max="80" step="1" value="34">
+            </div>
+
+            <h2 class="section-title">Pairing Protocol</h2>
+
+            <div class="control-group">
+              <label class="control-label" for="stdp-dt">
+                Pairing &Delta;t <span class="control-value" id="stdp-dt-val">+10 ms (LTP)</span>
+              </label>
+              <input type="range" id="stdp-dt" min="-100" max="100" step="1" value="10">
+            </div>
+
+            <div class="control-group">
+              <label class="control-label" for="stdp-pairings">
+                Number of Pairings <span class="control-value" id="stdp-pairings-val">60</span>
+              </label>
+              <input type="range" id="stdp-pairings" min="10" max="200" step="10" value="60">
+            </div>
+
+            <div class="button-row">
+              <button id="stdp-run" class="btn btn-primary">Run Simulation</button>
+              <button id="stdp-reset" class="btn btn-secondary">Reset</button>
+            </div>
+
+            <div class="button-row">
+              <button id="stdp-export-csv" class="btn btn-ghost">Export CSV</button>
+              <button id="stdp-export-json" class="btn btn-ghost">Export JSON</button>
+            </div>
+          </aside>
+
+          <div class="plots">
+            <div class="plot-card">
+              <div class="plot-header">
+                <h3>STDP Window: &Delta;W vs &Delta;t</h3>
+                <div class="plot-legend">
+                  <span class="legend-item"><span class="legend-swatch" style="background:var(--plot-ltp)"></span>LTP (dt&gt;0)</span>
+                  <span class="legend-item"><span class="legend-swatch" style="background:var(--plot-ltd)"></span>LTD (dt&lt;0)</span>
+                </div>
+              </div>
+              <canvas id="stdp-plot-window" class="plot-canvas" height="280"></canvas>
+            </div>
+
+            <div class="plot-card">
+              <div class="plot-header">
+                <h3>Weight Evolution Over Pairings</h3>
+              </div>
+              <canvas id="stdp-plot-weight" class="plot-canvas" height="240"></canvas>
+            </div>
+
+            <div class="stats-row" id="stdp-stats">
+              <div class="stat-card">
+                <span class="stat-label">Initial Weight</span>
+                <span class="stat-value" id="stat-w-init">--</span>
+              </div>
+              <div class="stat-card">
+                <span class="stat-label">Final Weight</span>
+                <span class="stat-value" id="stat-w-final">--</span>
+              </div>
+              <div class="stat-card">
+                <span class="stat-label">Total Change</span>
+                <span class="stat-value" id="stat-w-change">--</span>
+              </div>
+              <div class="stat-card">
+                <span class="stat-label">Plasticity Type</span>
+                <span class="stat-value" id="stat-w-type">--</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Footer -->
+    <footer class="footer">
+      <p>SynapseTrace &middot; NeuroQuest Submission &middot; Zero-backend, offline-first &middot; AI-assisted development disclosed</p>
+      <p class="footer-small">Hodgkin-Huxley (1952) &middot; Bi &amp; Poo (1998) &middot; Saltatory conduction model</p>
+    </footer>
+  </div>
+
+  <!-- Guided Demo Overlay -->
+  <div id="demo-overlay" class="demo-overlay" hidden>
+    <div class="demo-backdrop"></div>
+    <div class="demo-tooltip" id="demo-tooltip">
+      <div class="demo-header">
+        <span class="demo-step-badge" id="demo-step-badge">Step 1 of 6</span>
+        <button id="demo-close" class="btn-icon" aria-label="Close demo">&times;</button>
+      </div>
+      <h3 class="demo-title" id="demo-title">Welcome to SynapseTrace</h3>
+      <p class="demo-body" id="demo-body">This guided tour walks through the six key experiments that demonstrate the scientific depth of this simulator.</p>
+      <div class="demo-progress">
+        <div class="demo-progress-bar" id="demo-progress-bar"></div>
+      </div>
+      <div class="demo-actions">
+        <button id="demo-prev" class="btn btn-secondary">Previous</button>
+        <button id="demo-next" class="btn btn-primary">Next</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>
