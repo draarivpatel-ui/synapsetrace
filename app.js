@@ -85,14 +85,22 @@ function initTabs() {
 // ---------- Canvas Plotting ----------
 function setupCanvas(canvas) {
   const dpr = window.devicePixelRatio || 1;
-  // Store base CSS dimensions once; never read back the scaled canvas.width/height
-  if (!canvas.dataset.baseWidth) {
-    const rect = canvas.getBoundingClientRect();
-    canvas.dataset.baseWidth = String(rect.width);
-    canvas.dataset.baseHeight = String(canvas.height);
+  if (!canvas.dataset.baseHeight) {
+    const attrH = parseFloat(canvas.getAttribute('height'));
+    canvas.dataset.baseHeight = String(attrH > 0 ? attrH : (canvas.height || 240));
   }
-  const w = parseFloat(canvas.dataset.baseWidth);
+  // Clear any stale inline width so CSS width:100% measures the live visible container
+  canvas.style.width = '';
+  const rect = canvas.getBoundingClientRect();
+  const w = rect.width > 0 ? rect.width : (parseFloat(canvas.dataset.baseWidth) || 0);
   const h = parseFloat(canvas.dataset.baseHeight);
+  if (w > 0) {
+    canvas.dataset.baseWidth = String(w);
+  }
+  if (w <= 0) {
+    const ctx = canvas.getContext('2d');
+    return { ctx, width: 0, height: h };
+  }
   canvas.style.width = w + 'px';
   canvas.style.height = h + 'px';
   canvas.width = Math.round(w * dpr);
@@ -1066,7 +1074,11 @@ function refreshAllPlots() {
   if (state.activeTab === 'hh' && state.hhResult) plotHH(state.hhResult);
   if (state.activeTab === 'axon' && state.axonResult) {
     plotAxon(state.axonResult);
-    if (state.axonSweepData) plotAxonSweep(state.axonSweepData);
+    if (state.axonSweepData) {
+      plotAxonSweep(state.axonSweepData);
+    } else {
+      runAxonSweep();
+    }
   }
   if (state.activeTab === 'stdp' && state.stdpResult && state.stdpCurveData) {
     plotSTDP(state.stdpCurveData, state.stdpResult, state.stdpResult.pairingDt);

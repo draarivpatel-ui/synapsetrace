@@ -1,5 +1,5 @@
 /* SynapseTrace Service Worker - Offline-first PWA */
-const CACHE_NAME = 'synapsetrace-v1';
+const CACHE_NAME = 'synapsetrace-v2';
 const ASSETS = [
   './',
   './index.html',
@@ -22,7 +22,7 @@ self.addEventListener('install', (event) => {
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys().then((keys) =>
-      Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
+      Promise.all(keys.filter((k) => k.startsWith('synapsetrace-') && k !== CACHE_NAME).map((k) => caches.delete(k)))
     )
   );
   self.clients.claim();

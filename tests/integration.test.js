@@ -441,3 +441,59 @@ test('REGRESSION: old setupCanvas logic would explode (documents the bug)', () =
   assert.ok(heights[4] > heights[0] * 10,
     `Old logic should show explosion: ${heights.join(' -> ')}`);
 });
+
+test('REGRESSION: app.js setupCanvas recovers from hidden-tab width=0 init and sw.js scopes cache cleanup', async () => {
+  const fs = await import('node:fs');
+  const path = await import('node:path');
+  const url = await import('node:url');
+  const vm = await import('node:vm');
+  const repoRoot = path.resolve(path.dirname(url.fileURLToPath(import.meta.url)), '..');
+  const appSrc = fs.readFileSync(path.join(repoRoot, 'app.js'), 'utf8');
+  const swSrc = fs.readFileSync(path.join(repoRoot, 'sw.js'), 'utf8');
+
+  // Extract setupCanvas from app.js directly so we test real production code
+  const match = appSrc.match(/function setupCanvas\(canvas\) \{[\s\S]*?\n\}/);
+  assert.ok(match, 'setupCanvas function should exist in app.js');
+
+  const sandbox = { window: { devicePixelRatio: 2 } };
+  vm.runInNewContext(match[0] + '; globalThis.setupCanvas = setupCanvas;', sandbox);
+  const setupCanvas = sandbox.setupCanvas;
+
+  let currentRectWidth = 0; // Tab starts hidden (display:none)
+  const transforms = [];
+  const canvas = {
+    dataset: {},
+    style: {},
+    width: 300,
+    height: 280,
+    getAttribute(name) { return name === 'height' ? '280' : null; },
+    getBoundingClientRect() { return { width: currentRectWidth, height: currentRectWidth > 0 ? 280 : 0 }; },
+    getContext() { return { setTransform(...args) { transforms.push(args); } }; },
+  };
+
+  // Call while hidden: must NOT cache "0" or set style.width="0px"
+  const hiddenRes = setupCanvas(canvas);
+  assert.strictEqual(hiddenRes.width, 0);
+  assert.strictEqual(canvas.dataset.baseWidth, undefined);
+  assert.notStrictEqual(canvas.style.width, '0px');
+
+  // Tab becomes visible at 720px CSS width
+  currentRectWidth = 720;
+  const visRes = setupCanvas(canvas);
+  assert.strictEqual(visRes.width, 720);
+  assert.strictEqual(visRes.height, 280);
+  assert.strictEqual(canvas.width, 1440);
+  assert.strictEqual(canvas.height, 560);
+  assert.strictEqual(canvas.style.width, '720px');
+
+  // Repeat call and resize to 640px: stays responsive and DPR-idempotent
+  currentRectWidth = 640;
+  const resizedRes = setupCanvas(canvas);
+  assert.strictEqual(resizedRes.width, 640);
+  assert.strictEqual(canvas.width, 1280);
+  assert.strictEqual(canvas.height, 560);
+
+  // sw.js must scope cache cleanup strictly to synapsetrace-* caches
+  assert.ok(swSrc.includes("startsWith('synapsetrace-')"),
+    'sw.js should only delete synapsetrace-* caches');
+});
