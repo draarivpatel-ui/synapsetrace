@@ -27,6 +27,7 @@ const state = {
   activeTab: 'hh',
   hhResult: null,
   axonResult: null,
+  axonSweepData: null,
   stdpResult: null,
   stdpCurveData: null,
   demoStep: 0,
@@ -84,13 +85,20 @@ function initTabs() {
 // ---------- Canvas Plotting ----------
 function setupCanvas(canvas) {
   const dpr = window.devicePixelRatio || 1;
-  const rect = canvas.getBoundingClientRect();
-  const w = rect.width;
-  const h = canvas.height;
-  canvas.width = w * dpr;
-  canvas.height = h * dpr;
+  // Store base CSS dimensions once; never read back the scaled canvas.width/height
+  if (!canvas.dataset.baseWidth) {
+    const rect = canvas.getBoundingClientRect();
+    canvas.dataset.baseWidth = String(rect.width);
+    canvas.dataset.baseHeight = String(canvas.height);
+  }
+  const w = parseFloat(canvas.dataset.baseWidth);
+  const h = parseFloat(canvas.dataset.baseHeight);
+  canvas.style.width = w + 'px';
+  canvas.style.height = h + 'px';
+  canvas.width = Math.round(w * dpr);
+  canvas.height = Math.round(h * dpr);
   const ctx = canvas.getContext('2d');
-  ctx.scale(dpr, dpr);
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   return { ctx, width: w, height: h };
 }
 
@@ -316,12 +324,21 @@ function plotHH(result) {
     color: getCSSVar('--plot-v'), lineWidth: 2,
   });
 
-  // Overlay currents (scaled)
+  // Overlay currents (rescaled and sign-flipped for visual overlay on the
+  // voltage axis; NOT in original units. INa is plotted inverted so inward
+  // Na+ current (negative) appears as an upward deflection, matching the
+  // depolarizing effect. Scale factor: 1 current unit = iScale mV.)
   const iMax = Math.max(...INa.map(Math.abs), ...IK.map(Math.abs), 1);
   const iScale = (vMax - vMin) / (2 * iMax) * 0.3;
   const iMid = (vMax + vMin) / 2;
   const INaScaled = INa.map((v) => iMid - v * iScale);
   const IKScaled = IK.map((v) => iMid - v * iScale);
+
+  // Draw scale note on the plot
+  ctxV.fillStyle = getCSSVar('--text-muted');
+  ctxV.font = '10px -apple-system, sans-serif';
+  ctxV.textAlign = 'right';
+  ctxV.fillText('I_Na, I_K rescaled (not in uA/cm^2); INa sign-flipped for display', wV - 24, 16);
   plotLine(ctxV, null, t, INaScaled, {
     xMin: 0, xMax: t[t.length - 1], yMin: vMin, yMax: vMax,
     color: getCSSVar('--plot-ina'), lineWidth: 1.5,
@@ -413,6 +430,7 @@ function initAxon() {
   $('#axon-reset').addEventListener('click', resetAxon);
   $('#axon-export-csv').addEventListener('click', exportAxonCSV);
   $('#axon-export-json').addEventListener('click', exportAxonJSON);
+  $('#axon-sweep-run').addEventListener('click', runAxonSweep);
 
   updateAllAxonLabels();
   runAxon();
@@ -445,9 +463,6 @@ function getAxonParams() {
     myelinIntegrity: parseFloat($('#axon-myelin').value) / 100,
     demyelinationStart: parseInt($('#axon-demy-start').value, 10),
     demyelinationExtent: parseInt($('#axon-demy-extent').value, 10),
-    stimulusCurrent: 20000,
-    duration: 30,
-    dt: 0.005,
   };
 }
 
@@ -618,7 +633,7 @@ function updateAxonStats(result) {
   $('#stat-block').textContent = blockOccurred ? 'YES' : 'No';
   $('#stat-block').className = 'stat-value ' + (blockOccurred ? 'bad' : 'good');
 
-  const safety = computeSafetyFactor(result, 1);
+  const safety = computeSafetyFactor(result);
   $('#stat-safety').textContent = safety === Infinity ? 'N/A' : safety.toFixed(2);
   $('#stat-safety').className = 'stat-value ' + (safety > 1 ? 'good' : 'bad');
 }
@@ -635,6 +650,74 @@ function exportAxonJSON() {
     description: 'Multi-compartment myelinated axon saltatory conduction',
   });
   downloadFile(toJSON(pkg), 'synapsetrace-axon-trace.json', 'application/json');
+}
+
+function runAxonSweep() {
+  const baseParams = getAxonParams();
+  const integrityLevels = [];
+  for (let i = 0; i <= 20; i++) integrityLevels.push(1.0 - i * 0.05);
+
+  const results = demyelinationSweep({
+    ...baseParams,
+    integrityLevels,
+  });
+  state.axonSweepData = results;
+  plotAxonSweep(results);
+}
+
+function plotAxonSweep(results) {
+  const canvas = $('#axon-plot-sweep');
+  if (!canvas) return;
+  const { ctx, width: w, height: h } = setupCanvas(canvas);
+
+  const integrity = results.map((r) => r.integrity * 100); // convert to %
+  const cvs = results.map((r) => r.conductionVelocity);
+  const sfs = results.map((r) => r.safetyFactor === Infinity ? 0 : r.safetyFactor);
+
+  const cvMax = Math.max(...cvs, 1) * 1.1;
+  const sfMax = Math.max(...sfs, 2) * 1.1;
+
+  drawAxes(ctx, w, h, {
+    xMin: 0, xMax: 100,
+    yMin: 0, yMax: cvMax,
+    xLabel: 'Myelin Integrity (%)', yLabel: 'CV (m/s)',
+    xTicks: 5, yTicks: 5,
+  });
+
+  // Plot CV curve (blue)
+  plotLine(ctx, null, integrity, cvs, {
+    xMin: 0, xMax: 100, yMin: 0, yMax: cvMax,
+    color: getCSSVar('--plot-v'), lineWidth: 2.5,
+  });
+
+  // Plot SF curve on secondary axis (scaled to fit, red)
+  const sfScaled = sfs.map((sf) => (sf / sfMax) * cvMax);
+  plotLine(ctx, null, integrity, sfScaled, {
+    xMin: 0, xMax: 100, yMin: 0, yMax: cvMax,
+    color: getCSSVar('--plot-ltd'), lineWidth: 2,
+  });
+
+  // Legend
+  ctx.fillStyle = getCSSVar('--text-muted');
+  ctx.font = '11px -apple-system, sans-serif';
+  ctx.textAlign = 'left';
+  ctx.fillText('CV (m/s)', 64, 16);
+  ctx.fillStyle = getCSSVar('--plot-ltd');
+  ctx.fillText('SF (scaled, right axis 0-' + sfMax.toFixed(1) + ')', 130, 16);
+
+  // Mark SF=1.0 threshold line
+  const sf1Y = h - 36 - ((1.0 / sfMax) * cvMax / cvMax) * (h - 20 - 36);
+  ctx.strokeStyle = getCSSVar('--plot-ltd');
+  ctx.lineWidth = 1;
+  ctx.setLineDash([4, 4]);
+  ctx.beginPath();
+  ctx.moveTo(56, sf1Y);
+  ctx.lineTo(w - 20, sf1Y);
+  ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.fillStyle = getCSSVar('--plot-ltd');
+  ctx.textAlign = 'right';
+  ctx.fillText('SF=1.0', w - 24, sf1Y - 4);
 }
 
 // ---------- STDP Tab ----------
@@ -707,8 +790,8 @@ function runSTDP() {
   });
   state.stdpResult = { ...trace, pairingDt, params };
 
-  plotSTDP(curve, trace, pairingDt);
-  updateSTDPStats(trace, pairingDt);
+  plotSTDP(curve, state.stdpResult, pairingDt);
+  updateSTDPStats(state.stdpResult, pairingDt);
 }
 
 function resetSTDP() {
@@ -981,7 +1064,10 @@ function clearDemoHighlight() {
 // ---------- Refresh ----------
 function refreshAllPlots() {
   if (state.activeTab === 'hh' && state.hhResult) plotHH(state.hhResult);
-  if (state.activeTab === 'axon' && state.axonResult) plotAxon(state.axonResult);
+  if (state.activeTab === 'axon' && state.axonResult) {
+    plotAxon(state.axonResult);
+    if (state.axonSweepData) plotAxonSweep(state.axonSweepData);
+  }
   if (state.activeTab === 'stdp' && state.stdpResult && state.stdpCurveData) {
     plotSTDP(state.stdpCurveData, state.stdpResult, state.stdpResult.pairingDt);
   }

@@ -29,16 +29,19 @@ export const AXON_DEFAULTS = Object.freeze({
   temperature: 37,       // degC
   Q10: 3,
   dt: 0.005,             // ms (can use larger dt with implicit coupling)
-  duration: 30,          // ms
+  duration: 5,           // ms (captures full propagation across 11 nodes)
   stimulusNode: 0,
-  stimulusCurrent: 20000, // uA/cm^2 at stimulated node
+  stimulusCurrent: 10000, // uA/cm^2 at stimulated node (suprathreshold for node 0)
   stimulusStart: 1,      // ms
-  stimulusDuration: 0.5, // ms
+  stimulusDuration: 0.15, // ms (brief pulse to limit passive spread)
   demyelinationStart: -1,
   demyelinationExtent: 0,
   myelinIntegrity: 1.0,
   // Node parameters (full HH)
-  gNaNode: 120,
+  // gNaNode is elevated vs squid axon (120) to represent the higher Na+ channel
+  // density at mammalian nodes of Ranvier. 380 mS/cm^2 gives reliable saltatory
+  // conduction with safety factor > 1.5 while maintaining a stable resting state.
+  gNaNode: 380,
   gKNode: 36,
   gLeakNode: 0.3,
   CmNode: 1.0,
@@ -52,6 +55,20 @@ export const AXON_DEFAULTS = Object.freeze({
   EK: -77,
   EL: -54.387,
 });
+
+/**
+ * Voltage threshold (mV) for detecting action potential activation at a node.
+ * A node is considered "activated" when its voltage crosses this threshold.
+ */
+export const AP_THRESHOLD = 0;
+
+/**
+ * Voltage threshold (mV) used for safety factor calculation.
+ * Represents the approximate voltage at which regenerative Na+ activation
+ * becomes self-sustaining. Below this, passive depolarization decays;
+ * above this, an action potential is triggered.
+ */
+export const SF_THRESHOLD = -20;
 
 /**
  * Build compartment list. Alternates: node, internode, node, ..., node.
@@ -230,7 +247,6 @@ export function simulateAxon(opts = {}) {
   const t = new Float64Array(steps + 1);
   const V = compartments.map(() => new Float64Array(steps + 1));
   const activationTimes = new Array(p.numNodes).fill(-1);
-  const AP_THRESHOLD = 0;
 
   for (let step = 0; step <= steps; step++) {
     const time = step * p.dt;
@@ -362,31 +378,52 @@ export function simulateAxon(opts = {}) {
 
 /**
  * Compute safety factor for conduction at a given node.
+ *
+ * The safety factor (SF) is the ratio of depolarizing drive to the threshold
+ * requirement for action potential initiation:
+ *
+ *   For a node that fires:  SF = (V_peak_upstream - Vrest) / (SF_THRESHOLD - Vrest)
+ *   For a node that blocks: SF = (V_max_own - Vrest) / (SF_THRESHOLD - Vrest)
+ *
+ * SF > 1 means the depolarizing drive exceeds what is needed to reach threshold
+ * (conduction is safe). SF < 1 means insufficient drive (conduction failure).
+ *
+ * When nodeIndex is omitted, returns the minimum SF across all nodes
+ * (the "weakest link" in the conduction pathway).
+ *
+ * @param {object} axonResult  Result from simulateAxon()
+ * @param {number} [nodeIndex]  Specific node to evaluate (omit for minimum across all)
+ * @returns {number} Safety factor (Infinity for node 0 which has no upstream)
  */
-export function computeSafetyFactor(axonResult, nodeIndex = 1) {
-  const { compartments, V } = axonResult;
+export function computeSafetyFactor(axonResult, nodeIndex = -1) {
+  const { compartments, nodeVoltages, activationTimes, params } = axonResult;
+  const Vrest = params.Vrest;
+  const threshDrive = SF_THRESHOLD - Vrest; // mV needed to reach SF threshold from rest
 
-  let compIdx = -1;
-  for (let i = 0; i < compartments.length; i++) {
-    if (compartments[i].type === 'node' && compartments[i].nodeIndex === nodeIndex) {
-      compIdx = i;
-      break;
+  const sfAtNode = (i) => {
+    if (i <= 0) return Infinity; // Node 0 is the stimulus site, no upstream driver
+    const fired = activationTimes[i] >= 0;
+    if (fired) {
+      // Node fired: drive is the upstream node's peak voltage
+      const upPeak = Math.max(...nodeVoltages[i - 1]);
+      return (upPeak - Vrest) / threshDrive;
     }
-  }
-  if (compIdx <= 0) return Infinity;
+    // Node did not fire: drive is its own maximum depolarization
+    const ownMax = Math.max(...nodeVoltages[i]);
+    return (ownMax - Vrest) / threshDrive;
+  };
 
-  const nodeV = V[compIdx];
-  const prevV = V[compIdx - 1];
-
-  let maxDrive = 0;
-  for (let s = 1; s < nodeV.length; s++) {
-    if (nodeV[s] > -20 && nodeV[s - 1] <= -20) {
-      const drive = prevV[s] - nodeV[s];
-      if (drive > maxDrive) maxDrive = drive;
-    }
+  if (nodeIndex >= 0) {
+    return sfAtNode(nodeIndex);
   }
 
-  return maxDrive > 0 ? maxDrive / 15 : 0;
+  // Return minimum SF across all nodes (weakest link)
+  let minSF = Infinity;
+  for (let i = 1; i < params.numNodes; i++) {
+    const sf = sfAtNode(i);
+    if (sf < minSF) minSF = sf;
+  }
+  return minSF;
 }
 
 /**
@@ -412,6 +449,7 @@ export function demyelinationSweep(opts = {}) {
       blockOccurred: r.blockOccurred,
       activatedNodes: r.activationTimes.filter((t) => t >= 0).length,
       totalNodes: r.params.numNodes,
+      safetyFactor: computeSafetyFactor(r),
     });
   }
   return results;

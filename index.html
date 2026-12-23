@@ -251,6 +251,14 @@
               <canvas id="axon-plot-heatmap" class="plot-canvas" height="200"></canvas>
             </div>
 
+            <div class="plot-card">
+              <div class="plot-header">
+                <h3>Demyelination Sweep: CV &amp; Safety Factor vs Myelin</h3>
+                <button id="axon-sweep-run" class="btn btn-secondary" style="font-size:12px;padding:4px 12px;">Run Sweep</button>
+              </div>
+              <canvas id="axon-plot-sweep" class="plot-canvas" height="240"></canvas>
+            </div>
+
             <div class="stats-row" id="axon-stats">
               <div class="stat-card">
                 <span class="stat-label">Conduction Velocity</span>
@@ -290,7 +298,7 @@
               <label class="control-label" for="stdp-aminus">
                 A- (LTD amplitude) <span class="control-value" id="stdp-aminus-val">0.00525</span>
               </label>
-              <input type="range" id="stdp-aminus" min="0.001" max="0.02" step="0.001" value="0.00525">
+              <input type="range" id="stdp-aminus" min="0.001" max="0.02" step="0.00005" value="0.00525">
             </div>
 
             <div class="control-group">

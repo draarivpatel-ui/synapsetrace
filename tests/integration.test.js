@@ -126,7 +126,7 @@ test('BENCHMARK: afterhyperpolarization dips below rest', () => {
 test('BENCHMARK: healthy myelinated axon CV is 1-200 m/s', () => {
   const r = simulateAxon({
     numNodes: 11, duration: 30, dt: 0.005,
-    myelinIntegrity: 1.0, stimulusCurrent: 20000,
+    myelinIntegrity: 1.0, stimulusCurrent: 10000,
     axonDiameter: 10, internodeLength: 200,
     temperature: 37,
   });
@@ -139,12 +139,12 @@ test('BENCHMARK: healthy myelinated axon CV is 1-200 m/s', () => {
 test('BENCHMARK: demyelination reduces CV or causes block', () => {
   const healthy = simulateAxon({
     numNodes: 11, duration: 40, dt: 0.005,
-    myelinIntegrity: 1.0, stimulusCurrent: 20000,
+    myelinIntegrity: 1.0, stimulusCurrent: 10000,
   });
   const demyelinated = simulateAxon({
     numNodes: 11, duration: 40, dt: 0.005,
     myelinIntegrity: 0.2, demyelinationStart: 3, demyelinationExtent: 5,
-    stimulusCurrent: 20000,
+    stimulusCurrent: 10000,
   });
   const healthyActivated = healthy.activationTimes.filter((t) => t >= 0).length;
   const demyelinatedActivated = demyelinated.activationTimes.filter((t) => t >= 0).length;
@@ -159,13 +159,13 @@ test('BENCHMARK: saltatory conduction is faster than continuous (unmyelinated)',
   // Healthy myelinated
   const myelinated = simulateAxon({
     numNodes: 9, duration: 30, dt: 0.005,
-    myelinIntegrity: 1.0, stimulusCurrent: 20000,
+    myelinIntegrity: 1.0, stimulusCurrent: 10000,
   });
   // Fully demyelinated (acts like unmyelinated)
   const unmyelinated = simulateAxon({
     numNodes: 9, duration: 30, dt: 0.005,
     myelinIntegrity: 0.0, demyelinationStart: 0, demyelinationExtent: 8,
-    stimulusCurrent: 20000,
+    stimulusCurrent: 10000,
   });
   const myelinatedActivated = myelinated.activationTimes.filter((t) => t >= 0).length;
   const unmyelinatedActivated = unmyelinated.activationTimes.filter((t) => t >= 0).length;
@@ -181,7 +181,7 @@ test('BENCHMARK: saltatory conduction is faster than continuous (unmyelinated)',
 test('BENCHMARK: conduction propagates from stimulus site', () => {
   const r = simulateAxon({
     numNodes: 9, duration: 30, dt: 0.005,
-    stimulusNode: 0, stimulusCurrent: 20000,
+    stimulusNode: 0, stimulusCurrent: 10000,
   });
   // Stimulus node should activate
   assert.ok(r.activationTimes[0] >= 0, 'Stimulus node should activate');
@@ -262,7 +262,7 @@ test('INTEGRATION: HH simulation -> JSON export -> parse back', () => {
 test('INTEGRATION: Axon demyelination sweep produces monotonic trend', () => {
   const results = demyelinationSweep({
     numNodes: 9, duration: 30, dt: 0.005,
-    stimulusCurrent: 20000,
+    stimulusCurrent: 10000,
     integrityLevels: [1.0, 0.8, 0.6, 0.4, 0.2],
   });
   assert.strictEqual(results.length, 5);
@@ -287,8 +287,8 @@ test('INTEGRATION: full pipeline determinism across all modules', () => {
   const hh2 = simulate({ duration: 20, dt: 0.01, Iext: 20, pulseStart: 5, pulseDuration: 5 });
   assert.deepStrictEqual(Array.from(hh1.V), Array.from(hh2.V));
 
-  const axon1 = simulateAxon({ numNodes: 5, duration: 10, dt: 0.005, stimulusCurrent: 20000 });
-  const axon2 = simulateAxon({ numNodes: 5, duration: 10, dt: 0.005, stimulusCurrent: 20000 });
+  const axon1 = simulateAxon({ numNodes: 5, duration: 10, dt: 0.005, stimulusCurrent: 10000 });
+  const axon2 = simulateAxon({ numNodes: 5, duration: 10, dt: 0.005, stimulusCurrent: 10000 });
   assert.deepStrictEqual(Array.from(axon1.t), Array.from(axon2.t));
 
   const stdp1 = simulatePairingProtocol({ pairingDt: 10, numPairings: 20 });
@@ -321,14 +321,14 @@ test('EDGE: STDP pairing with zero pairings', () => {
 });
 
 test('EDGE: Axon with minimum nodes', () => {
-  const r = simulateAxon({ numNodes: 2, duration: 10, dt: 0.005, stimulusCurrent: 20000 });
+  const r = simulateAxon({ numNodes: 2, duration: 10, dt: 0.005, stimulusCurrent: 10000 });
   assert.strictEqual(r.nodeVoltages.length, 2);
 });
 
 test('EDGE: Axon with no demyelination', () => {
   const r = simulateAxon({
     numNodes: 5, duration: 10, dt: 0.005,
-    stimulusCurrent: 20000,
+    stimulusCurrent: 10000,
     demyelinationStart: -1, demyelinationExtent: 0,
   });
   for (const c of r.compartments) {
@@ -336,4 +336,108 @@ test('EDGE: Axon with no demyelination', () => {
       assert.strictEqual(c.myelinIntegrity, 1.0);
     }
   }
+});
+
+// ---------- Regression: full axon scenario pipeline ----------
+
+test('REGRESSION: full healthy -> demyelinated -> passive pipeline', () => {
+  // Healthy: all nodes conduct
+  const healthy = simulateAxon({ numNodes: 11, myelinIntegrity: 1.0 });
+  assert.strictEqual(healthy.activationTimes.filter((t) => t >= 0).length, 11);
+  assert.strictEqual(healthy.blockOccurred, false);
+
+  // Demyelinated: block occurs
+  const demyel = simulateAxon({
+    numNodes: 11, myelinIntegrity: 0.3,
+    demyelinationStart: 2, demyelinationExtent: 3,
+  });
+  assert.strictEqual(demyel.blockOccurred, true);
+  assert.ok(demyel.activationTimes.filter((t) => t >= 0).length < 11);
+
+  // Passive: does not propagate across all nodes
+  const passive = simulateAxon({
+    numNodes: 11, myelinIntegrity: 1.0,
+    gNaNode: 0, gKNode: 0,
+  });
+  assert.ok(passive.activationTimes.filter((t) => t >= 0).length < 11);
+});
+
+test('REGRESSION: demyelinationSweep shows monotonic SF decrease', () => {
+  const results = demyelinationSweep({
+    numNodes: 11,
+    integrityLevels: [1.0, 0.7, 0.4, 0.0],
+  });
+  assert.strictEqual(results.length, 4);
+  // SF should generally decrease as myelin integrity decreases
+  for (let i = 1; i < results.length; i++) {
+    assert.ok(results[i].safetyFactor <= results[i - 1].safetyFactor + 0.01,
+      `SF not monotonic: integrity=${results[i].integrity} SF=${results[i].safetyFactor} > prev SF=${results[i - 1].safetyFactor}`);
+  }
+});
+
+// ---------- Regression: setupCanvas DPR idempotency ----------
+
+test('REGRESSION: setupCanvas logic is idempotent across repeated calls at dpr=2 and dpr=3', () => {
+  // Simulate the setupCanvas logic from app.js without DOM dependency.
+  // The fixed version stores base dimensions in dataset and uses setTransform.
+  // This test verifies the mathematical logic is idempotent.
+
+  function simulateSetupCanvas(canvasState, dpr) {
+    // First call: store base dimensions
+    if (!canvasState.dataset.baseWidth) {
+      canvasState.dataset.baseWidth = String(canvasState.cssWidth);
+      canvasState.dataset.baseHeight = String(canvasState.cssHeight);
+    }
+    const w = parseFloat(canvasState.dataset.baseWidth);
+    const h = parseFloat(canvasState.dataset.baseHeight);
+    canvasState.styleWidth = w + 'px';
+    canvasState.styleHeight = h + 'px';
+    canvasState.width = Math.round(w * dpr);
+    canvasState.height = Math.round(h * dpr);
+    return { width: w, height: h };
+  }
+
+  for (const dpr of [2, 3]) {
+    const canvas = {
+      cssWidth: 800,
+      cssHeight: 280,
+      dataset: {},
+      styleWidth: '',
+      styleHeight: '',
+      width: 0,
+      height: 0,
+    };
+
+    // Call 5 times - dimensions should never grow
+    for (let i = 0; i < 5; i++) {
+      simulateSetupCanvas(canvas, dpr);
+      assert.strictEqual(canvas.width, Math.round(800 * dpr),
+        `dpr=${dpr} call=${i}: width=${canvas.width}, expected=${Math.round(800 * dpr)}`);
+      assert.strictEqual(canvas.height, Math.round(280 * dpr),
+        `dpr=${dpr} call=${i}: height=${canvas.height}, expected=${Math.round(280 * dpr)}`);
+      assert.strictEqual(canvas.styleWidth, '800px');
+      assert.strictEqual(canvas.styleHeight, '280px');
+    }
+  }
+});
+
+test('REGRESSION: old setupCanvas logic would explode (documents the bug)', () => {
+  // This test documents why the fix was needed: the old logic read canvas.height
+  // (already scaled) and multiplied by dpr again, causing exponential growth.
+  function oldSetupCanvas(canvasState, dpr) {
+    const w = canvasState.cssWidth;
+    const h = canvasState.height; // BUG: reads already-scaled height
+    canvasState.width = w * dpr;
+    canvasState.height = h * dpr;
+  }
+
+  const canvas = { cssWidth: 800, cssHeight: 280, width: 800, height: 280 };
+  const heights = [];
+  for (let i = 0; i < 5; i++) {
+    oldSetupCanvas(canvas, 2);
+    heights.push(canvas.height);
+  }
+  // Old logic: 280 -> 560 -> 1120 -> 2240 -> 4480 (exponential growth)
+  assert.ok(heights[4] > heights[0] * 10,
+    `Old logic should show explosion: ${heights.join(' -> ')}`);
 });
