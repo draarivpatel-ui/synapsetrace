@@ -5,7 +5,7 @@ Interactive Patch-Clamp, Myelinated Axon Conduction & STDP Plasticity Lab
 A zero-backend, offline-first static web application for exploring computational neuroscience. Built for the NeuroQuest hackathon.
 
 Live at: https://aariv.xyz/synapsetrace/
-Demo video: https://youtu.be/HSiGZ9GvOZk
+Demo video: https://youtu.be/FPy3v5xygBU
 Repository: https://github.com/draarivpatel-ui/synapsetrace
 
 ## Features

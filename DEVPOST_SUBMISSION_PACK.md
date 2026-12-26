@@ -11,7 +11,7 @@ https://neuro-quest.devpost.com/
 
 **Live Demo:** https://aariv.xyz/synapsetrace/
 
-**Demo Video:** https://youtu.be/HSiGZ9GvOZk
+**Demo Video:** https://youtu.be/FPy3v5xygBU
 
 **Repository:** https://github.com/draarivpatel-ui/synapsetrace
 
