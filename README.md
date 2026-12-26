@@ -26,13 +26,15 @@ Pure-JS deterministic RK4 integration of the classic 1952 squid giant axon model
 Multi-compartment axon model with Nodes of Ranvier and internodal myelin:
 
 - IMEX integration scheme: RK4 for ionic currents, implicit (backward Euler) tridiagonal solve for axial cable coupling
-- Nodes run full Hodgkin-Huxley dynamics; internodes are passive RC compartments
+- Mammalian Node of Ranvier channel densities (`gNaNode = 1500 mS/cm^2`, `gKNode = 80 mS/cm^2`, `gLeakNode = 2.0 mS/cm^2`) with exact nodal leak reversal `ELNode` computed at initialization so `I_Na(-65) + I_K(-65) + I_L(-65) = 0` (zero resting drift across 50 ms)
+- True regenerative saltatory conduction across up to 21 nodes (`21/21` nodes with uniform downstream AP peaks around `+21` to `+24 mV`)
+- Internodes are passive RC compartments; demyelination increases internodal capacitance (`Cm`) and leak conductance (`gLeak`)
 - Myelin integrity slider (100% healthy to 0% fully demyelinated)
-- Focal demyelination: selectable lesion start node and extent (multiple sclerosis model)
-- Real conduction velocity (m/s) computed from node activation times
-- Conduction block detection and safety factor calculation
-- Node-by-node voltage traces and space-time heatmap visualization
-- Demyelination sweep: conduction velocity and safety factor vs myelin integrity curve
+- Focal demyelination: selectable lesion start node and extent (multiple sclerosis model), with lesion bounds clamped dynamically to axon length
+- Sub-timestep linearly interpolated conduction velocity (m/s) and conduction block detection
+- Charge-based safety factor at each downstream node `i > 0`:
+  `SF_i = (Q_cap,i + Q_ion,supra,i) / Q_thr,i`, where `Q_thr,i = C_i * (V_AP - V_rest)` is the capacitive charge required to reach `V_AP = 0 mV`, `Q_cap,i = C_i * max(0, V_peak,i - V_rest)` is peak capacitive charge, and `Q_ion,supra,i` is the trapezoidal integral of net inward ionic current `max(0, -I_Na - I_K - I_L)` while `V_i(t) > V_AP`. Whole-axon SF is `min_{i > 0} SF_i`, satisfying `SF_i >= 1.0` if and only if node `i` fires (`SF < 1.0` on conduction block and passive zero-channel controls).
+- Node-by-node voltage traces, space-time heatmap visualization, and live demyelination sweep (CV and Safety Factor vs myelin integrity)
 
 ### 3. STDP Plasticity Simulator
 
@@ -118,18 +120,20 @@ npm run check   # Verify syntax, zero external URLs, .nojekyll
 
 ### Test Coverage
 
-- Deterministic unit and integration tests across all modules
-- RK4 stability and convergence verification
+- 260 deterministic unit and integration tests across all modules (0 failures)
+- RK4 stability, convergence, and `vtrap` singularity continuity verification
 - Resting potential (~-65 mV) and AP peak (>+25 mV) benchmarks
 - Absolute refractory period measurement
 - TTX suppression and TEA broadening verification
-- Healthy 11-node saltatory conduction (11/11 nodes, no block, SF > 1.5)
-- Zero-channel passive control (no active propagation)
-- Demyelination conduction slowing and block (SF < 1.0)
+- Exact `-65 mV` nodal equilibrium (zero-stimulus 50 ms drift `< 1.0 mV`)
+- Healthy 11-node and 21-node regenerative saltatory conduction (`21/21` nodes, no block, charge-based `SF > 1.5`)
+- Zero-channel passive control (monotonic decay, no active propagation, `SF < 1.0`)
+- Demyelination conduction slowing and 30% MS conduction block (`SF < 1.0`)
+- Charge-based safety factor bi-conditional (`SF >= 1.0` iff node fires) and lesion-parameter sweep tests
 - STDP LTP (dt > 0) vs LTD (dt < 0) exact math verification
 - Bi & Poo window parameter validation
 - Canvas DPR idempotency (no height explosion on Retina displays)
-- CSV/JSON export round-trip tests
+- CSV/JSON export round-trip tests (including live pairing-protocol STDP CSV export)
 - Cross-module determinism verification
 
 ## Scientific References

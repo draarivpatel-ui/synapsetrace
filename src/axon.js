@@ -20,6 +20,22 @@
 
 import { rk4Step, steadyState } from './hh.js';
 
+/**
+ * Compute the exact nodal leak reversal potential ELNode so that net ionic
+ * current at V = Vrest is identically zero at steady-state gating:
+ *
+ *   I_Na(Vrest) + I_K(Vrest) + gLeakNode * (Vrest - ELNode) = 0
+ *   => ELNode = Vrest + (I_Na(Vrest) + I_K(Vrest)) / gLeakNode
+ */
+export function computeELNode(Vrest, gNaNode, gKNode, gLeakNode, ENa, EK) {
+  const ss = steadyState(Vrest, 1);
+  const iNa = gNaNode * ss.mInf ** 3 * ss.hInf * (Vrest - ENa);
+  const iK = gKNode * ss.nInf ** 4 * (Vrest - EK);
+  return Vrest + (iNa + iK) / gLeakNode;
+}
+
+const DEFAULT_EL_NODE = computeELNode(-65, 1500, 80, 2.0, 50, -77);
+
 export const AXON_DEFAULTS = Object.freeze({
   numNodes: 11,
   internodeLength: 200,  // um
@@ -28,32 +44,33 @@ export const AXON_DEFAULTS = Object.freeze({
   Ra: 100,               // Ohm*cm axial resistivity
   temperature: 37,       // degC
   Q10: 3,
-  dt: 0.005,             // ms (can use larger dt with implicit coupling)
-  duration: 5,           // ms (captures full propagation across 11 nodes)
+  dt: 0.005,             // ms (unconditionally stable axial diffusion via IMEX)
+  duration: 5,           // ms (captures full propagation across up to 21 nodes)
   stimulusNode: 0,
-  stimulusCurrent: 10000, // uA/cm^2 at stimulated node (suprathreshold for node 0)
+  stimulusCurrent: 2500, // uA/cm^2 at stimulated node (suprathreshold for node 0)
   stimulusStart: 1,      // ms
   stimulusDuration: 0.15, // ms (brief pulse to limit passive spread)
   demyelinationStart: -1,
   demyelinationExtent: 0,
   myelinIntegrity: 1.0,
-  // Node parameters (full HH)
-  // gNaNode is elevated vs squid axon (120) to represent the higher Na+ channel
-  // density at mammalian nodes of Ranvier. 380 mS/cm^2 gives reliable saltatory
-  // conduction with safety factor > 1.5 while maintaining a stable resting state.
-  gNaNode: 380,
-  gKNode: 36,
-  gLeakNode: 0.3,
-  CmNode: 1.0,
+  // Node parameters (mammalian Node of Ranvier channel densities)
+  // gNaNode = 1500 mS/cm^2 and gKNode = 80 mS/cm^2 support true regenerative
+  // saltatory conduction across 21+ nodes; gLeakNode = 2.0 mS/cm^2 ensures
+  // linear resting stability at Vrest = -65 mV with exact ELNode balance.
+  gNaNode: 1500,         // mS/cm^2
+  gKNode: 80,            // mS/cm^2
+  gLeakNode: 2.0,        // mS/cm^2
+  CmNode: 1.0,           // uF/cm^2
   // Internode parameters (passive)
   CmMyelin: 0.02,        // uF/cm^2 healthy myelin
   CmBare: 0.2,           // uF/cm^2 demyelinated membrane
-  gLeakMyelin: 0.0002,   // mS/cm^2 healthy myelin (Rm = 5000 Ohm*cm^2)
-  gLeakBare: 0.01,       // mS/cm^2 demyelinated membrane
-  Vrest: -65,
-  ENa: 50,
-  EK: -77,
-  EL: -54.387,
+  gLeakMyelin: 0.0002,   // mS/cm^2 healthy myelin (Rm = 5 MOhm*cm^2)
+  gLeakBare: 0.01,       // mS/cm^2 demyelinated membrane (Rm = 100 kOhm*cm^2)
+  Vrest: -65,            // mV
+  ENa: 50,               // mV
+  EK: -77,               // mV
+  EL: -54.387,           // mV (squid fallback)
+  ELNode: DEFAULT_EL_NODE, // mV (exact nodal balance at Vrest = -65 mV)
 });
 
 /**
@@ -63,19 +80,12 @@ export const AXON_DEFAULTS = Object.freeze({
 export const AP_THRESHOLD = 0;
 
 /**
- * Voltage threshold (mV) used for safety factor calculation.
- * Represents the approximate voltage at which regenerative Na+ activation
- * becomes self-sustaining. Below this, passive depolarization decays;
- * above this, an action potential is triggered.
- */
-export const SF_THRESHOLD = -20;
-
-/**
  * Build compartment list. Alternates: node, internode, node, ..., node.
  */
 export function buildCompartments(opts = {}) {
   const p = { ...AXON_DEFAULTS, ...opts };
   const compartments = [];
+  const ELNode = computeELNode(p.Vrest, p.gNaNode, p.gKNode, p.gLeakNode, p.ENa, p.EK);
 
   for (let i = 0; i < p.numNodes; i++) {
     compartments.push({
@@ -87,7 +97,7 @@ export function buildCompartments(opts = {}) {
       gNa: p.gNaNode,
       gK: p.gKNode,
       gLeak: p.gLeakNode,
-      EL: p.EL,
+      EL: ELNode,
       excitable: true,
       myelinIntegrity: 1.0,
       position: i * (p.nodeLength + p.internodeLength),
@@ -125,8 +135,9 @@ export function buildCompartments(opts = {}) {
 }
 
 /**
- * Axial coupling conductance between adjacent compartments (in uA/mV = uS).
- * g = cross_section / (Ra * (L1/2 + L2/2))
+ * Axial coupling conductance between adjacent compartments (in uA/mV = mS).
+ * g_S = cross_section / (Ra * (L1/2 + L2/2))  [S]
+ * g_mS = g_S * 1000  [mS = uA/mV], so I_uA = g_mS * dV_mV.
  */
 function axialCoupling(c1, c2, p) {
   const dCm = p.axonDiameter * 1e-4;
@@ -134,12 +145,7 @@ function axialCoupling(c1, c2, p) {
   const L1 = (c1.length * 1e-4) / 2; // cm
   const L2 = (c2.length * 1e-4) / 2; // cm
   const Raxial = p.Ra * (L1 + L2) / crossSection; // Ohm
-  // Return in uS (1/Ohm * 1e6): current in uA when V in mV
-  // I(uA) = g(uS) * dV(mV) since uS * mV = 1e-6 * 1e-3 = 1e-9 A = 1e-3 uA... 
-  // Actually: g(S) * V(mV) = g * 1e-3 A = g * 1000 uA
-  // So g_uS = g_S * 1e6, and I_uA = g_uS * dV_mV * 1e-3
-  // Simpler: work in consistent units. g_S * dV_mV * 1000 = I_uA
-  return (1 / Raxial) * 1000; // returns g such that I_uA = g * dV_mV
+  return (1 / Raxial) * 1000; // mS (= uA/mV)
 }
 
 /**
@@ -248,6 +254,23 @@ export function simulateAxon(opts = {}) {
   const V = compartments.map(() => new Float64Array(steps + 1));
   const activationTimes = new Array(p.numNodes).fill(-1);
 
+  // Charge-tracking buffers for the current/charge-based safety factor:
+  // For each node i, track peak membrane potential and trapezoidal integral of
+  // net regenerative inward ionic current while supra-threshold (V > AP_THRESHOLD).
+  const nodePeaks = new Float64Array(p.numNodes).fill(-Infinity);
+  const nodeRegenCharge = new Float64Array(p.numNodes);
+  const nodeThresholdCharge = new Float64Array(p.numNodes);
+  const prevNodeV = new Float64Array(p.numNodes).fill(p.Vrest);
+  const prevNodeINetIn = new Float64Array(p.numNodes);
+  const ttxScale = 1 - (p.ttxBlock || 0);
+  const teaScale = 1 - (p.teaBlock || 0);
+
+  for (let i = 0; i < N; i++) {
+    if (compartments[i].type === 'node') {
+      nodeThresholdCharge[compartments[i].nodeIndex] = cmTotal[i] * (AP_THRESHOLD - p.Vrest);
+    }
+  }
+
   for (let step = 0; step <= steps; step++) {
     const time = step * p.dt;
     t[step] = time;
@@ -258,10 +281,52 @@ export function simulateAxon(opts = {}) {
 
     for (let i = 0; i < N; i++) {
       if (compartments[i].type === 'node') {
-        const nodeIdx = compartments[i].nodeIndex;
-        if (activationTimes[nodeIdx] < 0 && states[i].V > AP_THRESHOLD) {
-          activationTimes[nodeIdx] = time;
+        const c = compartments[i];
+        const s = states[i];
+        const nodeIdx = c.nodeIndex;
+        const vCurr = s.V;
+
+        if (vCurr > nodePeaks[nodeIdx]) {
+          nodePeaks[nodeIdx] = vCurr;
         }
+
+        // Sub-timestep linear interpolation of threshold crossing
+        if (activationTimes[nodeIdx] < 0 && vCurr > AP_THRESHOLD) {
+          if (step > 0 && V[i][step - 1] <= AP_THRESHOLD && vCurr > V[i][step - 1]) {
+            const frac = (AP_THRESHOLD - V[i][step - 1]) / (vCurr - V[i][step - 1]);
+            activationTimes[nodeIdx] = (step - 1 + frac) * p.dt;
+          } else {
+            activationTimes[nodeIdx] = time;
+          }
+        }
+
+        // Net inward ionic current (uA) at this node: -(I_Na + I_K + I_L) * area
+        const iNa = (c.gNa * ttxScale) * (s.m ** 3) * s.h * (vCurr - p.ENa);
+        const iK = (c.gK * teaScale) * (s.n ** 4) * (vCurr - p.EK);
+        const iL = c.gLeak * (vCurr - c.EL);
+        const iNetIn = Math.max(0, -(iNa + iK + iL) * areas[i]);
+
+        // Trapezoidal integral of iNetIn over the exact sub-interval where V > AP_THRESHOLD
+        if (step > 0) {
+          const v0 = prevNodeV[nodeIdx];
+          const v1 = vCurr;
+          const f0 = prevNodeINetIn[nodeIdx];
+          const f1 = iNetIn;
+          if (v0 > AP_THRESHOLD && v1 > AP_THRESHOLD) {
+            nodeRegenCharge[nodeIdx] += 0.5 * (f0 + f1) * p.dt;
+          } else if (v0 <= AP_THRESHOLD && v1 > AP_THRESHOLD && v1 > v0) {
+            const alpha = (AP_THRESHOLD - v0) / (v1 - v0);
+            const fCross = f0 + alpha * (f1 - f0);
+            nodeRegenCharge[nodeIdx] += 0.5 * (fCross + f1) * (1 - alpha) * p.dt;
+          } else if (v0 > AP_THRESHOLD && v1 <= AP_THRESHOLD && v0 > v1) {
+            const alpha = (AP_THRESHOLD - v0) / (v1 - v0);
+            const fCross = f0 + alpha * (f1 - f0);
+            nodeRegenCharge[nodeIdx] += 0.5 * (f0 + fCross) * alpha * p.dt;
+          }
+        }
+
+        prevNodeV[nodeIdx] = vCurr;
+        prevNodeINetIn[nodeIdx] = iNetIn;
       }
     }
 
@@ -335,33 +400,38 @@ export function simulateAxon(opts = {}) {
     }
   }
 
-  // Compute conduction velocity
-  let conductionVelocity = 0;
-  let blockOccurred = false;
-  const validActivations = activationTimes.filter((t) => t >= 0);
-
-  if (validActivations.length >= 2) {
-    let firstNode = -1, lastNode = -1;
-    for (let i = 0; i < activationTimes.length; i++) {
-      if (activationTimes[i] >= 0) {
-        if (firstNode < 0) firstNode = i;
-        lastNode = i;
-      }
-    }
-    if (lastNode > firstNode) {
-      const distanceUm = (lastNode - firstNode) * (p.nodeLength + p.internodeLength);
-      const distanceM = distanceUm * 1e-6;
-      const timeS = (activationTimes[lastNode] - activationTimes[firstNode]) * 1e-3;
-      if (timeS > 0) {
-        conductionVelocity = distanceM / timeS;
-      }
-    }
-    for (let i = firstNode; i <= lastNode; i++) {
-      if (activationTimes[i] < 0) { blockOccurred = true; break; }
+  // Compute per-node charge-based safety factors (node 0 is stimulus site)
+  const nodeSafetyFactors = new Array(p.numNodes).fill(Infinity);
+  for (let ni = 1; ni < p.numNodes; ni++) {
+    const qThr = nodeThresholdCharge[ni];
+    const qCap = cmTotal[ni * 2] * Math.max(0, nodePeaks[ni] - p.Vrest);
+    if (qThr <= 0) {
+      nodeSafetyFactors[ni] = 0;
+    } else if (activationTimes[ni] >= 0) {
+      nodeSafetyFactors[ni] = (qCap + nodeRegenCharge[ni]) / qThr;
+    } else {
+      nodeSafetyFactors[ni] = Math.min(qCap / qThr, 0.999999);
     }
   }
+
+  // Compute conduction velocity and block status
+  let conductionVelocity = 0;
+  let blockOccurred = false;
+  const validActivations = activationTimes.filter((tVal) => tVal >= 0);
+
   if (validActivations.length < p.numNodes) {
     blockOccurred = true;
+  }
+
+  if (!blockOccurred && p.numNodes >= 2) {
+    const firstNode = 0;
+    const lastNode = p.numNodes - 1;
+    const distanceUm = (lastNode - firstNode) * (p.nodeLength + p.internodeLength);
+    const distanceM = distanceUm * 1e-6;
+    const timeS = (activationTimes[lastNode] - activationTimes[firstNode]) * 1e-3;
+    if (timeS > 0) {
+      conductionVelocity = distanceM / timeS;
+    }
   }
 
   return {
@@ -372,52 +442,56 @@ export function simulateAxon(opts = {}) {
     conductionVelocity,
     activationTimes,
     blockOccurred,
+    nodeSafetyFactors,
+    nodeRegenCharge,
+    nodeThresholdCharge,
     params: p,
   };
 }
 
 /**
- * Compute safety factor for conduction at a given node.
+ * Compute charge-based safety factor for conduction at a given node.
  *
- * The safety factor (SF) is the ratio of depolarizing drive to the threshold
- * requirement for action potential initiation:
+ * Formula for each downstream node i > 0 (with total nodal capacitance C_i = Cm_i * Area_i):
  *
- *   For a node that fires:  SF = (V_peak_upstream - Vrest) / (SF_THRESHOLD - Vrest)
- *   For a node that blocks: SF = (V_max_own - Vrest) / (SF_THRESHOLD - Vrest)
+ *   Q_thr,i       = C_i * (V_AP - V_rest)
+ *   Q_cap,i       = C_i * max(0, V_peak,i - V_rest)
+ *   Q_ion,supra,i = integral over {t : V_i(t) > V_AP} of max(0, -I_Na,i - I_K,i - I_L,i) * dt
  *
- * SF > 1 means the depolarizing drive exceeds what is needed to reach threshold
- * (conduction is safe). SF < 1 means insufficient drive (conduction failure).
+ *   SF_i = (Q_cap,i + Q_ion,supra,i) / Q_thr,i
  *
- * When nodeIndex is omitted, returns the minimum SF across all nodes
- * (the "weakest link" in the conduction pathway).
+ * All charge terms are in nC (uF * mV = uA * ms), making SF dimensionless:
+ * - SF_i >= 1.0 if and only if node i crosses V_AP (fires an action potential).
+ * - SF_i < 1.0 whenever node i fails to reach threshold (conduction block) or
+ *   for passive zero-channel controls (Q_ion,supra = 0, decaying subthreshold V).
+ *
+ * When nodeIndex is omitted, returns the minimum SF across all downstream nodes
+ * i = 1 .. numNodes - 1 (the weakest link in the conduction pathway).
  *
  * @param {object} axonResult  Result from simulateAxon()
  * @param {number} [nodeIndex]  Specific node to evaluate (omit for minimum across all)
- * @returns {number} Safety factor (Infinity for node 0 which has no upstream)
+ * @returns {number} Safety factor (Infinity for node 0 which has no upstream driver)
  */
 export function computeSafetyFactor(axonResult, nodeIndex = -1) {
-  const { compartments, nodeVoltages, activationTimes, params } = axonResult;
+  const { nodeVoltages, activationTimes, nodeSafetyFactors, params } = axonResult;
   const Vrest = params.Vrest;
-  const threshDrive = SF_THRESHOLD - Vrest; // mV needed to reach SF threshold from rest
+  const threshDrive = AP_THRESHOLD - Vrest;
 
   const sfAtNode = (i) => {
-    if (i <= 0) return Infinity; // Node 0 is the stimulus site, no upstream driver
-    const fired = activationTimes[i] >= 0;
-    if (fired) {
-      // Node fired: drive is the upstream node's peak voltage
-      const upPeak = Math.max(...nodeVoltages[i - 1]);
-      return (upPeak - Vrest) / threshDrive;
+    if (i <= 0) return Infinity;
+    if (Array.isArray(nodeSafetyFactors) && i < nodeSafetyFactors.length) {
+      return nodeSafetyFactors[i];
     }
-    // Node did not fire: drive is its own maximum depolarization
+    // Fallback for synthetic results lacking charge buffers
     const ownMax = Math.max(...nodeVoltages[i]);
-    return (ownMax - Vrest) / threshDrive;
+    const ratio = threshDrive > 0 ? Math.max(0, ownMax - Vrest) / threshDrive : 0;
+    return activationTimes[i] >= 0 ? Math.max(1.0, ratio) : Math.min(ratio, 0.999999);
   };
 
   if (nodeIndex >= 0) {
     return sfAtNode(nodeIndex);
   }
 
-  // Return minimum SF across all nodes (weakest link)
   let minSF = Infinity;
   for (let i = 1; i < params.numNodes; i++) {
     const sf = sfAtNode(i);
@@ -438,10 +512,10 @@ export function demyelinationSweep(opts = {}) {
   const results = [];
   for (const integrity of integrityLevels) {
     const r = simulateAxon({
-      ...baseOpts,
-      myelinIntegrity: integrity,
       demyelinationStart: 2,
       demyelinationExtent: 3,
+      ...baseOpts,
+      myelinIntegrity: integrity,
     });
     results.push({
       integrity,

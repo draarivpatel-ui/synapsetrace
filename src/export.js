@@ -73,10 +73,25 @@ export function stdpCurveToCSV(curve) {
 
 /**
  * Export STDP weight trace to CSV.
+ * Accepts either spike-train traces ({ timeTrace, weightTrace }) or
+ * pairing-protocol traces ({ pairingIndex, weightTrace }).
  */
 export function stdpTraceToCSV(trace) {
+  if (!trace) return '';
+  if (trace.timeTrace !== undefined) {
+    return toCSV(
+      { time: trace.timeTrace, weight: trace.weightTrace },
+      ['time', 'weight']
+    );
+  }
+  if (trace.pairingIndex !== undefined) {
+    return toCSV(
+      { pairing: trace.pairingIndex, weight: trace.weightTrace },
+      ['pairing', 'weight']
+    );
+  }
   return toCSV(
-    { time: trace.timeTrace, weight: trace.weightTrace },
+    { time: [], weight: [] },
     ['time', 'weight']
   );
 }

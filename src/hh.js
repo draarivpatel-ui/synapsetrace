@@ -34,7 +34,7 @@ export const HH_DEFAULTS = Object.freeze({
  * Original HH equations. VTrap avoids division by zero near singularities.
  */
 function vtrap(x, y) {
-  return Math.abs(x / y) < 1e-6 ? y * (1 - x / y / 2) : x / (1 - Math.exp(-x / y));
+  return Math.abs(x / y) < 1e-6 ? y * (1 + x / y / 2) : x / (1 - Math.exp(-x / y));
 }
 
 export function alphaM(V) { return 0.1 * vtrap(V + 40, 10); }
@@ -307,16 +307,14 @@ export function measureRefractoryPeriod(opts = {}) {
 
     // Second pulse at delay after first pulse end
     const secondStart = 5 + 1 + delay;
-    const r2 = simulate({
+    const rTwo = simulateTwoPulses({
       ...baseOpts,
-      pulseStart: 5,
-      pulseDuration: 1,
+      firstStart: 5,
+      secondStart,
+      pulseDur: 1,
       Iext: 20,
-      duration: secondStart + 20,
+      duration: Math.max(50, secondStart + 20),
     });
-    // Manually add second pulse by re-simulating with two pulses
-    // Simpler: simulate with extended protocol
-    const rTwo = simulateTwoPulses({ ...baseOpts, firstStart: 5, secondStart, pulseDur: 1, Iext: 20 });
     const peaks2 = detectPeaks(rTwo.t, rTwo.V, 0);
     results.push({ delay, secondAP: peaks2.length >= 2, peakCount: peaks2.length });
   }

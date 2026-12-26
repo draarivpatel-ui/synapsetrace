@@ -519,3 +519,116 @@ test('REGRESSION: demyelinationSweep includes safetyFactor in results', () => {
   assert.ok(results[0].safetyFactor > results[2].safetyFactor,
     `Healthy SF=${results[0].safetyFactor} should be > demyelinated SF=${results[2].safetyFactor}`);
 });
+
+test('REGRESSION P0-1a: zero-stimulus 50ms run stays within 1.0 mV of -65 mV across all compartments', () => {
+  const r = simulateAxon({ numNodes: 11, stimulusCurrent: 0, duration: 50 });
+  let maxDrift = 0;
+  for (const vArr of r.V) {
+    for (let i = 0; i < vArr.length; i++) {
+      const drift = Math.abs(vArr[i] - (-65));
+      if (drift > maxDrift) maxDrift = drift;
+    }
+  }
+  assert.ok(maxDrift < 1.0, `Zero-stimulus drift over 50 ms was ${maxDrift} mV (expected < 1.0 mV)`);
+  assert.ok(r.activationTimes.every((t) => t < 0), 'No node should activate with zero stimulus');
+});
+
+test('REGRESSION P0-1b: healthy 21-node axon propagates cleanly across all 21/21 nodes with uniform downstream peaks', () => {
+  const r = simulateAxon({ numNodes: 21, myelinIntegrity: 1.0 });
+  const activated = r.activationTimes.filter((t) => t >= 0).length;
+  assert.strictEqual(activated, 21, `Only ${activated}/21 nodes activated`);
+  assert.strictEqual(r.blockOccurred, false, 'Healthy 21-node axon should not block');
+  assert.ok(r.conductionVelocity > 10 && r.conductionVelocity < 120,
+    `21-node CV = ${r.conductionVelocity} m/s`);
+  // Strictly forward propagation (no sealed-end backward firing)
+  for (let i = 1; i < 21; i++) {
+    assert.ok(r.activationTimes[i] > r.activationTimes[i - 1],
+      `Non-forward propagation at node ${i}: ${r.activationTimes[i]} <= ${r.activationTimes[i - 1]}`);
+  }
+  // Uniform downstream interior AP peaks (nodes 1..15 all > +18 mV and within 5 mV band)
+  const interiorPeaks = [];
+  for (let i = 1; i <= 15; i++) {
+    const peak = Math.max(...r.nodeVoltages[i]);
+    interiorPeaks.push(peak);
+    assert.ok(peak > 18 && peak < 30, `Interior node ${i} peak = ${peak} mV`);
+  }
+  const spread = Math.max(...interiorPeaks) - Math.min(...interiorPeaks);
+  assert.ok(spread < 5, `Interior peak spread = ${spread} mV too wide`);
+  assert.ok(computeSafetyFactor(r) > 1.5, `21-node min SF = ${computeSafetyFactor(r)}`);
+});
+
+test('REGRESSION P0-1c: passive zero-channel control decays cleanly with SF < 1.0', () => {
+  const r = simulateAxon({ numNodes: 11, gNaNode: 0, gKNode: 0 });
+  const activated = r.activationTimes.filter((t) => t >= 0).length;
+  assert.strictEqual(activated, 0, `Passive axon activated ${activated} nodes`);
+  assert.strictEqual(r.blockOccurred, true);
+  // Peaks decay monotonically from stimulus node 0 to node 10
+  const peaks = r.nodeVoltages.map((nv) => Math.max(...nv));
+  for (let i = 1; i < peaks.length; i++) {
+    assert.ok(peaks[i] <= peaks[i - 1] + 1e-6,
+      `Passive peak did not decay at node ${i}: ${peaks[i]} > ${peaks[i - 1]}`);
+  }
+  const sf = computeSafetyFactor(r);
+  assert.ok(sf < 1.0, `Passive axon SF = ${sf}, expected < 1.0`);
+});
+
+test('REGRESSION P0-2: charge-based safety factor satisfies SF >= 1.0 iff node fires across all regimes', () => {
+  const scenarios = [
+    simulateAxon({ numNodes: 11, myelinIntegrity: 1.0 }),
+    simulateAxon({ numNodes: 21, myelinIntegrity: 1.0 }),
+    simulateAxon({ numNodes: 11, myelinIntegrity: 0.7, demyelinationStart: 2, demyelinationExtent: 3 }),
+    simulateAxon({ numNodes: 11, myelinIntegrity: 0.3, demyelinationStart: 2, demyelinationExtent: 3 }),
+    simulateAxon({ numNodes: 11, myelinIntegrity: 0.0, demyelinationStart: 2, demyelinationExtent: 3 }),
+    simulateAxon({ numNodes: 11, gNaNode: 0, gKNode: 0 }),
+    simulateAxon({ numNodes: 11, stimulusCurrent: 0 }),
+  ];
+  for (const r of scenarios) {
+    for (let i = 1; i < r.params.numNodes; i++) {
+      const fired = r.activationTimes[i] >= 0;
+      const sf = computeSafetyFactor(r, i);
+      assert.strictEqual(sf >= 1.0, fired,
+        `Node ${i}: fired=${fired} but SF=${sf}`);
+    }
+    const minSF = computeSafetyFactor(r);
+    assert.strictEqual(minSF < 1.0, r.blockOccurred || r.activationTimes.slice(1).some((t) => t < 0));
+  }
+});
+
+test('REGRESSION P0-6: demyelinationSweep respects custom demyelinationStart and demyelinationExtent', () => {
+  const noLesion = demyelinationSweep({
+    numNodes: 11,
+    demyelinationStart: 2,
+    demyelinationExtent: 0,
+    integrityLevels: [1.0, 0.3, 0.0],
+  });
+  // With extent=0, integrity has no effect: all levels conduct identically
+  assert.strictEqual(noLesion[0].blockOccurred, false);
+  assert.strictEqual(noLesion[1].blockOccurred, false);
+  assert.strictEqual(noLesion[2].blockOccurred, false);
+  assert.ok(Math.abs(noLesion[0].conductionVelocity - noLesion[2].conductionVelocity) < 1e-9);
+
+  const wideLesion = demyelinationSweep({
+    numNodes: 11,
+    demyelinationStart: 3,
+    demyelinationExtent: 5,
+    integrityLevels: [1.0, 0.3],
+  });
+  const shortLesion = demyelinationSweep({
+    numNodes: 11,
+    demyelinationStart: 3,
+    demyelinationExtent: 1,
+    integrityLevels: [1.0, 0.3],
+  });
+  assert.notStrictEqual(wideLesion[1].safetyFactor, shortLesion[1].safetyFactor,
+    'Sweep must respond to lesion extent overrides');
+});
+
+test('REGRESSION P1-2: sub-timestep linear interpolation produces fractional crossing times', () => {
+  const r = simulateAxon({ numNodes: 11, myelinIntegrity: 1.0, dt: 0.005 });
+  const hasFractional = r.activationTimes.some((t) => {
+    if (t < 0) return false;
+    const steps = t / 0.005;
+    return Math.abs(steps - Math.round(steps)) > 1e-4;
+  });
+  assert.ok(hasFractional, `Expected sub-timestep interpolated times, got ${r.activationTimes}`);
+});

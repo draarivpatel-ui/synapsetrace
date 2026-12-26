@@ -21,6 +21,20 @@ test('alphaM at -40mV is near singularity but finite', () => {
   assert.ok(val > 0);
 });
 
+test('REGRESSION P1-7: vtrap Taylor expansion has correct positive slope across singularity', () => {
+  // For x/(1 - exp(-x/y)) = y * (1 + x/(2y) + ...), derivative at x=0 is +1/2.
+  // alphaM(V) = 0.1 * vtrap(V + 40, 10) => alphaM(-40) = 1.0, slope = +0.05/mV.
+  const epsIn = 5e-6;  // |x/y| = 5e-7 < 1e-6 (Taylor branch)
+  const epsOut = 2e-5; // |x/y| = 2e-6 > 1e-6 (exact branch)
+  assert.ok(alphaM(-40 + epsIn) > alphaM(-40), 'alphaM must increase through -40 mV');
+  assert.ok(alphaM(-40 - epsIn) < alphaM(-40), 'alphaM must decrease below -40 mV');
+  const slopeIn = (alphaM(-40 + epsIn) - alphaM(-40 - epsIn)) / (2 * epsIn);
+  const slopeOut = (alphaM(-40 + epsOut) - alphaM(-40 - epsOut)) / (2 * epsOut);
+  assert.ok(Math.abs(slopeIn - 0.05) < 1e-6, `Taylor slope = ${slopeIn}, expected 0.05`);
+  assert.ok(Math.abs(slopeIn - slopeOut) < 1e-5, `Discontinuity: in=${slopeIn}, out=${slopeOut}`);
+  assert.ok(alphaN(-55 + epsIn) > alphaN(-55), 'alphaN must increase through -55 mV');
+});
+
 test('alphaM at rest (-65mV) is approximately 0.223', () => {
   const val = alphaM(-65);
   assert.ok(Math.abs(val - 0.223) < 0.01);

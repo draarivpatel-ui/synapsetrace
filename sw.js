@@ -1,5 +1,5 @@
 /* SynapseTrace Service Worker - Offline-first PWA */
-const CACHE_NAME = 'synapsetrace-v2';
+const CACHE_NAME = 'synapsetrace-v3';
 const ASSETS = [
   './',
   './index.html',

@@ -496,4 +496,49 @@ test('REGRESSION: app.js setupCanvas recovers from hidden-tab width=0 init and s
   // sw.js must scope cache cleanup strictly to synapsetrace-* caches
   assert.ok(swSrc.includes("startsWith('synapsetrace-')"),
     'sw.js should only delete synapsetrace-* caches');
+  assert.ok(swSrc.includes("synapsetrace-v3"),
+    'sw.js should be bumped to synapsetrace-v3');
+});
+
+test('REGRESSION P0/P1 UI: HTML entities, no subtitle, mobile tabs, sweep HTML legend, and formatTick precision', async () => {
+  const fs = await import('node:fs');
+  const path = await import('node:path');
+  const url = await import('node:url');
+  const vm = await import('node:vm');
+  const repoRoot = path.resolve(path.dirname(url.fileURLToPath(import.meta.url)), '..');
+  const html = fs.readFileSync(path.join(repoRoot, 'index.html'), 'utf8');
+  const css = fs.readFileSync(path.join(repoRoot, 'styles.css'), 'utf8');
+  const appSrc = fs.readFileSync(path.join(repoRoot, 'app.js'), 'utf8');
+
+  // P0-4: No broken &sup; entity; proper Na+ / K+ superscripts
+  assert.ok(!html.includes('&sup;'), 'index.html must not contain &sup; (renders superset symbol)');
+  assert.ok(html.includes('Na<sup>+</sup>'), 'index.html should render Na+ with <sup>+</sup>');
+  assert.ok(html.includes('K<sup>+</sup>'), 'index.html should render K+ with <sup>+</sup>');
+
+  // P0-5: No subtitle tagline under h1
+  assert.ok(!html.includes('class="subtitle"'), 'index.html must not have .subtitle under h1');
+  assert.ok(!css.includes('.subtitle'), 'styles.css must not have unused .subtitle rules');
+
+  // P1-5: Tab buttons have aria-label and are not hidden into unlabeled icons at <= 390px
+  assert.ok(html.includes('aria-label="Patch Clamp"'));
+  assert.ok(html.includes('aria-label="Myelinated Axon"'));
+  assert.ok(html.includes('aria-label="STDP Plasticity"'));
+  assert.ok(!css.includes('.tab span { display: none; }'), 'Mobile <=390px must keep tab labels visible');
+
+  // P1-1: formatTick handles small STDP values without -0.00 / 0.00 collapse
+  const match = appSrc.match(/function formatTick\(val\) \{[\s\S]*?\n\}/);
+  assert.ok(match, 'formatTick function should exist in app.js');
+  const sandbox = {};
+  vm.runInNewContext(match[0] + '; globalThis.formatTick = formatTick;', sandbox);
+  const formatTick = sandbox.formatTick;
+  assert.strictEqual(formatTick(-0), '0');
+  assert.strictEqual(formatTick(-1e-12), '0');
+  assert.strictEqual(formatTick(-0.00525), '-0.0053');
+  assert.strictEqual(formatTick(0.00525), '0.0053');
+  assert.strictEqual(formatTick(-0.0025), '-0.0025');
+  assert.notStrictEqual(formatTick(-0.0025), '-0.00');
+  assert.notStrictEqual(formatTick(0.0025), '0.00');
+
+  // P1-6: Guided demo Step 6 highlights STDP export row
+  assert.ok(appSrc.includes("#panel-stdp .button-row:last-of-type"));
 });

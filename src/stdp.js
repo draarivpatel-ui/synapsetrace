@@ -3,8 +3,8 @@
  *
  * Implements the classic Bi & Poo (1998) asymmetric exponential window:
  *
- *   dW = A+ * exp(dt / tau+)   if dt > 0  (pre before post -> LTP)
- *   dW = A- * exp(dt / tau-)   if dt < 0  (post before pre -> LTD)
+ *   dW = A+ * exp(-dt / tau+)  if dt > 0  (pre before post -> LTP)
+ *   dW = -A- * exp(dt / tau-)  if dt < 0  (post before pre -> LTD)
  *
  * where dt = t_post - t_pre (ms).
  *

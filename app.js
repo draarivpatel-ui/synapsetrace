@@ -201,12 +201,16 @@ function drawAxes(ctx, w, h, opts = {}) {
 }
 
 function formatTick(val) {
-  if (Math.abs(val) >= 1000) return (val / 1000).toFixed(0) + 'k';
-  if (Math.abs(val) >= 100) return val.toFixed(0);
-  if (Math.abs(val) >= 10) return val.toFixed(0);
-  if (Math.abs(val) >= 1) return val.toFixed(1);
-  if (val === 0) return '0';
-  return val.toFixed(2);
+  if (Math.abs(val) < 1e-9) return '0';
+  const abs = Math.abs(val);
+  let out;
+  if (abs >= 1000) out = (val / 1000).toFixed(0) + 'k';
+  else if (abs >= 10) out = val.toFixed(0);
+  else if (abs >= 1) out = val.toFixed(1);
+  else if (abs >= 0.05) out = val.toFixed(2);
+  else if (abs >= 0.01) out = val.toFixed(3);
+  else out = val.toFixed(4);
+  return /^-0(?:\.0+)?k?$/.test(out) ? '0' : out;
 }
 
 function plotLine(ctx, data, xArr, yArr, opts = {}) {
@@ -218,11 +222,12 @@ function plotLine(ctx, data, xArr, yArr, opts = {}) {
 
   const plotW = ctx.canvas.width / (window.devicePixelRatio || 1) - padding.left - padding.right;
   const plotH = ctx.canvas.height / (window.devicePixelRatio || 1) - padding.top - padding.bottom;
-  const w = ctx.canvas.width / (window.devicePixelRatio || 1);
   const h = ctx.canvas.height / (window.devicePixelRatio || 1);
 
-  const toX = (x) => padding.left + ((x - xMin) / (xMax - xMin)) * plotW;
-  const toY = (y) => h - padding.bottom - ((y - yMin) / (yMax - yMin)) * plotH;
+  const xSpan = xMax - xMin || 1;
+  const ySpan = yMax - yMin || 1;
+  const toX = (x) => padding.left + ((x - xMin) / xSpan) * plotW;
+  const toY = (y) => h - padding.bottom - ((y - yMin) / ySpan) * plotH;
 
   ctx.strokeStyle = color;
   ctx.lineWidth = lineWidth;
@@ -320,6 +325,7 @@ function plotHH(result) {
   // --- Voltage plot ---
   const canvasV = $('#hh-plot-v');
   const { ctx: ctxV, width: wV, height: hV } = setupCanvas(canvasV);
+  if (wV <= 0) return;
   const vMin = Math.min(...V) - 5;
   const vMax = Math.max(...V) + 5;
   drawAxes(ctxV, wV, hV, {
@@ -332,21 +338,20 @@ function plotHH(result) {
     color: getCSSVar('--plot-v'), lineWidth: 2,
   });
 
-  // Overlay currents (rescaled and sign-flipped for visual overlay on the
-  // voltage axis; NOT in original units. INa is plotted inverted so inward
-  // Na+ current (negative) appears as an upward deflection, matching the
-  // depolarizing effect. Scale factor: 1 current unit = iScale mV.)
+  // Overlay ionic currents (rescaled to fit the voltage axis; standard
+  // electrophysiology sign convention: inward I_Na < 0 deflects downward,
+  // outward I_K > 0 deflects upward).
   const iMax = Math.max(...INa.map(Math.abs), ...IK.map(Math.abs), 1);
   const iScale = (vMax - vMin) / (2 * iMax) * 0.3;
   const iMid = (vMax + vMin) / 2;
-  const INaScaled = INa.map((v) => iMid - v * iScale);
-  const IKScaled = IK.map((v) => iMid - v * iScale);
+  const INaScaled = INa.map((v) => iMid + v * iScale);
+  const IKScaled = IK.map((v) => iMid + v * iScale);
 
   // Draw scale note on the plot
   ctxV.fillStyle = getCSSVar('--text-muted');
   ctxV.font = '10px -apple-system, sans-serif';
   ctxV.textAlign = 'right';
-  ctxV.fillText('I_Na, I_K rescaled (not in uA/cm^2); INa sign-flipped for display', wV - 24, 16);
+  ctxV.fillText('I_Na (inward < 0), I_K (outward > 0) rescaled for display', wV - 24, 16);
   plotLine(ctxV, null, t, INaScaled, {
     xMin: 0, xMax: t[t.length - 1], yMin: vMin, yMax: vMax,
     color: getCSSVar('--plot-ina'), lineWidth: 1.5,
@@ -359,6 +364,7 @@ function plotHH(result) {
   // --- Gating variables plot ---
   const canvasG = $('#hh-plot-gates');
   const { ctx: ctxG, width: wG, height: hG } = setupCanvas(canvasG);
+  if (wG <= 0) return;
   drawAxes(ctxG, wG, hG, {
     xMin: 0, xMax: t[t.length - 1],
     yMin: 0, yMax: 1,
@@ -380,6 +386,7 @@ function plotHH(result) {
   // --- Phase portrait (V vs n) ---
   const canvasP = $('#hh-plot-phase');
   const { ctx: ctxP, width: wP, height: hP } = setupCanvas(canvasP);
+  if (wP <= 0) return;
   drawAxes(ctxP, wP, hP, {
     xMin: vMin, xMax: vMax,
     yMin: 0, yMax: 1,
@@ -393,7 +400,8 @@ function plotHH(result) {
 
 function updateHHStats(result) {
   const { t, V, params } = result;
-  const resting = measureRestingPotential(t, V, 2);
+  const restWindow = params.pulseStart > 0 ? Math.min(2, params.pulseStart) : 0;
+  const resting = restWindow > 0 ? measureRestingPotential(t, V, restWindow) : V[0];
   const peaks = detectPeaks(t, V, 0);
   const peakV = peaks.length > 0 ? Math.max(...peaks.map((p) => p.voltage)) : Math.max(...V);
 
@@ -422,15 +430,50 @@ function exportHHJSON() {
 }
 
 // ---------- Axon Tab ----------
+let sweepTimer = null;
+
+function syncAxonLesionBounds() {
+  const numNodes = parseInt($('#axon-nodes').value, 10);
+  const startEl = $('#axon-demy-start');
+  const extentEl = $('#axon-demy-extent');
+  const maxStart = Math.max(0, numNodes - 2);
+  const maxExtent = Math.max(0, numNodes - 1);
+  startEl.max = String(maxStart);
+  extentEl.max = String(maxExtent);
+  if (parseInt(startEl.value, 10) > maxStart) {
+    startEl.value = String(maxStart);
+    updateAxonLabel('axon-demy-start');
+  }
+  if (parseInt(extentEl.value, 10) > maxExtent) {
+    extentEl.value = String(maxExtent);
+    updateAxonLabel('axon-demy-extent');
+  }
+}
+
+function invalidateAxonSweep(rerunIfVisible = true) {
+  state.axonSweepData = null;
+  clearTimeout(sweepTimer);
+  if (rerunIfVisible && state.activeTab === 'axon') {
+    sweepTimer = setTimeout(runAxonSweep, 80);
+  }
+}
+
 function initAxon() {
   const sliders = ['axon-nodes', 'axon-internode', 'axon-diameter', 'axon-myelin', 'axon-demy-start', 'axon-demy-extent'];
+  const sweepAffecting = new Set(['axon-nodes', 'axon-internode', 'axon-diameter', 'axon-demy-start', 'axon-demy-extent']);
 
   sliders.forEach((id) => {
     const el = document.getElementById(id);
     if (!el) return;
     el.addEventListener('input', () => {
+      if (id === 'axon-nodes') {
+        syncAxonLesionBounds();
+      }
       updateAxonLabel(id);
       runAxon();
+      if (sweepAffecting.has(id)) {
+        invalidateAxonSweep(true);
+      }
     });
   });
 
@@ -440,6 +483,7 @@ function initAxon() {
   $('#axon-export-json').addEventListener('click', exportAxonJSON);
   $('#axon-sweep-run').addEventListener('click', runAxonSweep);
 
+  syncAxonLesionBounds();
   updateAllAxonLabels();
   runAxon();
 }
@@ -484,6 +528,7 @@ function runAxon() {
 
 function resetAxon() {
   $('#axon-nodes').value = 11;
+  syncAxonLesionBounds();
   $('#axon-internode').value = 200;
   $('#axon-diameter').value = 10;
   $('#axon-myelin').value = 100;
@@ -491,15 +536,17 @@ function resetAxon() {
   $('#axon-demy-extent').value = 3;
   updateAllAxonLabels();
   runAxon();
+  invalidateAxonSweep(true);
 }
 
 function plotAxon(result) {
-  const { t, nodeVoltages, compartments, V, params } = result;
+  const { t, nodeVoltages, compartments, V } = result;
   const numNodes = nodeVoltages.length;
 
   // --- Node voltage traces ---
   const canvas = $('#axon-plot-nodes');
   const { ctx, width: w, height: h } = setupCanvas(canvas);
+  if (w <= 0) return;
 
   let vMin = Infinity, vMax = -Infinity;
   for (const nv of nodeVoltages) {
@@ -554,10 +601,12 @@ function plotAxon(result) {
   // --- Heatmap ---
   const canvasH = $('#axon-plot-heatmap');
   const { ctx: ctxH, width: wH, height: hH } = setupCanvas(canvasH);
+  if (wH <= 0) return;
   drawHeatmap(ctxH, wH, hH, V, compartments, t);
 }
 
 function drawHeatmap(ctx, w, h, V, compartments, t) {
+  if (w <= 0) return;
   const padding = { top: 20, right: 20, bottom: 36, left: 56 };
   const plotW = w - padding.left - padding.right;
   const plotH = h - padding.top - padding.bottom;
@@ -577,13 +626,14 @@ function drawHeatmap(ctx, w, h, V, compartments, t) {
       if (arr[i] > vMax) vMax = arr[i];
     }
   }
+  const span = vMax - vMin || 1;
 
   // Draw heatmap cells (subsample for performance)
   const xStep = Math.max(1, Math.floor(numSteps / 200));
   for (let ci = 0; ci < numComps; ci++) {
     for (let si = 0; si < numSteps; si += xStep) {
       const val = V[ci][si];
-      const norm = (val - vMin) / (vMax - vMin);
+      const norm = (val - vMin) / span;
       // Blue (rest) -> red (peak) colormap
       const r = Math.round(255 * Math.max(0, norm * 2 - 0.5));
       const g = Math.round(255 * (1 - Math.abs(norm - 0.5) * 2));
@@ -629,11 +679,12 @@ function drawHeatmap(ctx, w, h, V, compartments, t) {
 function updateAxonStats(result) {
   const { conductionVelocity, activationTimes, blockOccurred, params } = result;
   const activated = activationTimes.filter((t) => t >= 0).length;
+  const blocked = blockOccurred || conductionVelocity <= 0;
 
-  $('#stat-cv').textContent = conductionVelocity > 0
-    ? conductionVelocity.toFixed(1) + ' m/s'
-    : 'Block';
-  $('#stat-cv').className = 'stat-value ' + (conductionVelocity > 10 ? 'good' : conductionVelocity > 0 ? 'warn' : 'bad');
+  $('#stat-cv').textContent = blocked
+    ? 'Block'
+    : conductionVelocity.toFixed(1) + ' m/s';
+  $('#stat-cv').className = 'stat-value ' + (blocked ? 'bad' : conductionVelocity > 10 ? 'good' : 'warn');
 
   $('#stat-activated').textContent = activated + ' / ' + params.numNodes;
   $('#stat-activated').className = 'stat-value ' + (activated === params.numNodes ? 'good' : activated > 0 ? 'warn' : 'bad');
@@ -643,7 +694,7 @@ function updateAxonStats(result) {
 
   const safety = computeSafetyFactor(result);
   $('#stat-safety').textContent = safety === Infinity ? 'N/A' : safety.toFixed(2);
-  $('#stat-safety').className = 'stat-value ' + (safety > 1 ? 'good' : 'bad');
+  $('#stat-safety').className = 'stat-value ' + (safety >= 1 ? 'good' : 'bad');
 }
 
 function exportAxonCSV() {
@@ -677,6 +728,11 @@ function plotAxonSweep(results) {
   const canvas = $('#axon-plot-sweep');
   if (!canvas) return;
   const { ctx, width: w, height: h } = setupCanvas(canvas);
+  if (w <= 0) return;
+
+  const padding = { top: 20, right: 48, bottom: 36, left: 56 };
+  const plotH = h - padding.top - padding.bottom;
+  const rightX = w - padding.right;
 
   const integrity = results.map((r) => r.integrity * 100); // convert to %
   const cvs = results.map((r) => r.conductionVelocity);
@@ -686,46 +742,68 @@ function plotAxonSweep(results) {
   const sfMax = Math.max(...sfs, 2) * 1.1;
 
   drawAxes(ctx, w, h, {
+    padding,
     xMin: 0, xMax: 100,
     yMin: 0, yMax: cvMax,
     xLabel: 'Myelin Integrity (%)', yLabel: 'CV (m/s)',
     xTicks: 5, yTicks: 5,
   });
 
+  // Right-axis spine + Safety Factor tick labels
+  const sfColor = getCSSVar('--plot-ltd');
+  const cssAxis = getCSSVar('--plot-axis');
+  ctx.strokeStyle = cssAxis;
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(rightX, padding.top);
+  ctx.lineTo(rightX, h - padding.bottom);
+  ctx.stroke();
+
+  ctx.font = '11px -apple-system, sans-serif';
+  ctx.fillStyle = sfColor;
+  ctx.textAlign = 'left';
+  for (let i = 0; i <= 5; i++) {
+    const y = h - padding.bottom - (i / 5) * plotH;
+    const sfVal = (i / 5) * sfMax;
+    ctx.fillText(formatTick(sfVal), rightX + 6, y + 4);
+  }
+  ctx.save();
+  ctx.translate(w - 10, padding.top + plotH / 2);
+  ctx.rotate(Math.PI / 2);
+  ctx.textAlign = 'center';
+  ctx.font = '12px -apple-system, sans-serif';
+  ctx.fillText('SF', 0, 0);
+  ctx.restore();
+
   // Plot CV curve (blue)
   plotLine(ctx, null, integrity, cvs, {
+    padding,
     xMin: 0, xMax: 100, yMin: 0, yMax: cvMax,
     color: getCSSVar('--plot-v'), lineWidth: 2.5,
   });
 
-  // Plot SF curve on secondary axis (scaled to fit, red)
+  // Plot SF curve on right axis (red)
   const sfScaled = sfs.map((sf) => (sf / sfMax) * cvMax);
   plotLine(ctx, null, integrity, sfScaled, {
+    padding,
     xMin: 0, xMax: 100, yMin: 0, yMax: cvMax,
-    color: getCSSVar('--plot-ltd'), lineWidth: 2,
+    color: sfColor, lineWidth: 2,
   });
 
-  // Legend
-  ctx.fillStyle = getCSSVar('--text-muted');
-  ctx.font = '11px -apple-system, sans-serif';
-  ctx.textAlign = 'left';
-  ctx.fillText('CV (m/s)', 64, 16);
-  ctx.fillStyle = getCSSVar('--plot-ltd');
-  ctx.fillText('SF (scaled, right axis 0-' + sfMax.toFixed(1) + ')', 130, 16);
-
   // Mark SF=1.0 threshold line
-  const sf1Y = h - 36 - ((1.0 / sfMax) * cvMax / cvMax) * (h - 20 - 36);
-  ctx.strokeStyle = getCSSVar('--plot-ltd');
+  const sf1Y = h - padding.bottom - (1.0 / sfMax) * plotH;
+  ctx.strokeStyle = sfColor;
   ctx.lineWidth = 1;
   ctx.setLineDash([4, 4]);
   ctx.beginPath();
-  ctx.moveTo(56, sf1Y);
-  ctx.lineTo(w - 20, sf1Y);
+  ctx.moveTo(padding.left, sf1Y);
+  ctx.lineTo(rightX, sf1Y);
   ctx.stroke();
   ctx.setLineDash([]);
-  ctx.fillStyle = getCSSVar('--plot-ltd');
+  ctx.fillStyle = sfColor;
+  ctx.font = '11px -apple-system, sans-serif';
   ctx.textAlign = 'right';
-  ctx.fillText('SF=1.0', w - 24, sf1Y - 4);
+  ctx.fillText('SF=1.0', rightX - 4, sf1Y - 4);
 }
 
 // ---------- STDP Tab ----------
@@ -756,8 +834,8 @@ function updateSTDPLabel(id) {
   if (!el || !valEl) return;
   const v = parseFloat(el.value);
   switch (id) {
-    case 'stdp-aplus': valEl.textContent = v.toFixed(4); break;
-    case 'stdp-aminus': valEl.textContent = v.toFixed(4); break;
+    case 'stdp-aplus': valEl.textContent = v.toFixed(3); break;
+    case 'stdp-aminus': valEl.textContent = v.toFixed(5); break;
     case 'stdp-tauplus': valEl.textContent = v + ' ms'; break;
     case 'stdp-tauminus': valEl.textContent = v + ' ms'; break;
     case 'stdp-dt':
@@ -817,9 +895,12 @@ function plotSTDP(curve, trace, pairingDt) {
   // --- STDP window ---
   const canvasW = $('#stdp-plot-window');
   const { ctx: ctxW, width: wW, height: hW } = setupCanvas(canvasW);
+  if (wW <= 0) return;
 
-  const dWMax = Math.max(...curve.dW.map(Math.abs)) * 1.1;
+  const winPadding = { top: 20, right: 20, bottom: 36, left: 62 };
+  const dWMax = Math.max(...curve.dW.map(Math.abs), 1e-4) * 1.1;
   drawAxes(ctxW, wW, hW, {
+    padding: winPadding,
     xMin: -100, xMax: 100,
     yMin: -dWMax, yMax: dWMax,
     xLabel: 'dt = t_post - t_pre (ms)', yLabel: 'dW',
@@ -833,10 +914,12 @@ function plotSTDP(curve, trace, pairingDt) {
   }
 
   plotLine(ctxW, null, ltdDt, ltdDW, {
+    padding: winPadding,
     xMin: -100, xMax: 100, yMin: -dWMax, yMax: dWMax,
     color: getCSSVar('--plot-ltd'), lineWidth: 2.5,
   });
   plotLine(ctxW, null, ltpDt, ltpDW, {
+    padding: winPadding,
     xMin: -100, xMax: 100, yMin: -dWMax, yMax: dWMax,
     color: getCSSVar('--plot-ltp'), lineWidth: 2.5,
   });
@@ -844,11 +927,10 @@ function plotSTDP(curve, trace, pairingDt) {
   // Mark current pairing dt
   const dWCurrent = stdpWindow(pairingDt, trace.params);
   const cssAccent = getCSSVar('--accent');
-  const padding = { top: 20, right: 20, bottom: 36, left: 56 };
-  const plotW = wW - padding.left - padding.right;
-  const plotH = hW - padding.top - padding.bottom;
-  const markX = padding.left + ((pairingDt - (-100)) / 200) * plotW;
-  const markY = hW - padding.bottom - ((dWCurrent - (-dWMax)) / (2 * dWMax)) * plotH;
+  const plotW = wW - winPadding.left - winPadding.right;
+  const plotH = hW - winPadding.top - winPadding.bottom;
+  const markX = winPadding.left + ((pairingDt - (-100)) / 200) * plotW;
+  const markY = hW - winPadding.bottom - ((dWCurrent - (-dWMax)) / (2 * dWMax)) * plotH;
 
   ctxW.fillStyle = cssAccent;
   ctxW.beginPath();
@@ -861,6 +943,7 @@ function plotSTDP(curve, trace, pairingDt) {
   // --- Weight evolution ---
   const canvasE = $('#stdp-plot-weight');
   const { ctx: ctxE, width: wE, height: hE } = setupCanvas(canvasE);
+  if (wE <= 0) return;
 
   const wMin = Math.min(...trace.weightTrace) - 0.05;
   const wMax = Math.max(...trace.weightTrace) + 0.05;
@@ -943,11 +1026,15 @@ const DEMO_STEPS = [
   },
   {
     title: 'TTX Blocks Sodium Channels',
-    body: 'Tetrodotoxin (TTX) is a potent Na+ channel blocker from pufferfish. Slide TTX to 100% and the action potential is completely abolished - the membrane cannot depolarize without functional sodium channels. This demonstrates the critical role of Na+ influx in the AP upstroke.',
+    body: 'Tetrodotoxin (TTX) is a potent Na+ channel blocker from pufferfish. At 100% TTX, the action potential is completely abolished because Na+ influx cannot drive the AP upstroke, leaving only a passive RC response to the 20 uA/cm^2 pulse.',
     tab: 'hh',
     action: () => {
       $('#hh-current').value = 20;
+      $('#hh-duration').value = 10;
+      $('#hh-start').value = 5;
+      $('#hh-temp').value = 6.3;
       $('#hh-ttx').value = 100;
+      $('#hh-tea').value = 0;
       updateAllHHLabels();
       runHH();
     },
@@ -955,23 +1042,33 @@ const DEMO_STEPS = [
   },
   {
     title: 'Demyelination Causes Conduction Block',
-    body: 'In multiple sclerosis, myelin degradation slows and eventually blocks action potential propagation. Reduce myelin integrity to 30% and watch conduction velocity drop and nodes fail to activate. The safety factor falls below 1, meaning the axial current cannot reach threshold at the next node.',
+    body: 'In multiple sclerosis, myelin degradation slows and eventually blocks action potential propagation. At 30% myelin integrity across a 3-internode lesion, downstream nodes fail to activate and the charge-based safety factor drops below 1.0.',
     tab: 'axon',
     action: () => {
+      $('#axon-nodes').value = 11;
+      syncAxonLesionBounds();
+      $('#axon-internode').value = 200;
+      $('#axon-diameter').value = 10;
       $('#axon-myelin').value = 30;
       $('#axon-demy-start').value = 2;
       $('#axon-demy-extent').value = 3;
       updateAllAxonLabels();
       runAxon();
+      invalidateAxonSweep(true);
     },
     highlight: '#panel-axon .plot-card',
   },
   {
     title: 'STDP: Timing Determines Direction',
-    body: 'Spike-Timing-Dependent Plasticity (Bi & Poo, 1998): when the presynaptic spike precedes the postsynaptic spike (dt > 0), the synapse potentiates (LTP). When the order is reversed (dt < 0), it depresses (LTD). Slide dt from +10 to -10 and watch the weight evolution flip direction.',
+    body: 'Spike-Timing-Dependent Plasticity (Bi & Poo, 1998): when the presynaptic spike precedes the postsynaptic spike (dt > 0), the synapse potentiates (LTP). When reversed (dt < 0), it depresses (LTD). Here dt = +10 ms drives LTP over 60 pairings; after finishing the tour, slide Pairing dt to -10 ms to watch weight evolution flip to LTD.',
     tab: 'stdp',
     action: () => {
+      $('#stdp-aplus').value = 0.005;
+      $('#stdp-aminus').value = 0.00525;
+      $('#stdp-tauplus').value = 17;
+      $('#stdp-tauminus').value = 34;
       $('#stdp-dt').value = 10;
+      $('#stdp-pairings').value = 60;
       updateAllSTDPLabels();
       runSTDP();
     },
@@ -979,10 +1076,10 @@ const DEMO_STEPS = [
   },
   {
     title: 'Export Your Data',
-    body: 'Every simulation can be exported as CSV or JSON for further analysis. The export includes full time series, parameters, and metadata. All computation runs locally in your browser - no data ever leaves your device. Try the export buttons on any tab.',
-    tab: null,
+    body: 'Every simulation can be exported as CSV or JSON for further analysis. Exports include full time series, pairing traces, parameters, and metadata, all computed locally in your browser with no data leaving your device.',
+    tab: 'stdp',
     action: null,
-    highlight: '.button-row',
+    highlight: '#panel-stdp .button-row:last-of-type',
   },
 ];
 

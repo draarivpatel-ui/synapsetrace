@@ -110,6 +110,16 @@ test('stdpTraceToCSV has time and weight columns', () => {
   assert.strictEqual(header, 'time,weight');
 });
 
+test('REGRESSION P0-3: stdpTraceToCSV accepts simulatePairingProtocol result directly', () => {
+  const trace = simulatePairingProtocol({ pairingDt: 10, numPairings: 60, wInitial: 0.5 });
+  const csv = stdpTraceToCSV(trace);
+  const lines = csv.split('\n').filter((l) => l.length > 0);
+  assert.strictEqual(lines[0], 'pairing,weight');
+  assert.strictEqual(lines.length, 62); // header + 61 points (0..60)
+  assert.ok(lines[1].startsWith('0,0.500000'));
+  assert.ok(lines[61].startsWith('60,'));
+});
+
 // ---------- JSON export tests ----------
 
 test('toJSON converts Float64Array to regular array', () => {
