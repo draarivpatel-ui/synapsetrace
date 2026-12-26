@@ -1,5 +1,5 @@
 /* SynapseTrace Service Worker - Offline-first PWA */
-const CACHE_NAME = 'synapsetrace-v3';
+const CACHE_NAME = 'synapsetrace-v4';
 const ASSETS = [
   './',
   './index.html',
@@ -10,6 +10,7 @@ const ASSETS = [
   './src/axon.js',
   './src/stdp.js',
   './src/export.js',
+  './src/takeaway.js',
 ];
 
 self.addEventListener('install', (event) => {
@@ -30,20 +31,21 @@ self.addEventListener('activate', (event) => {
 
 self.addEventListener('fetch', (event) => {
   event.respondWith(
-    caches.match(event.request).then((cached) => {
-      if (cached) return cached;
-      return fetch(event.request).then((response) => {
-        if (response.ok && event.request.method === 'GET') {
-          const clone = response.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
-        }
-        return response;
-      }).catch(() => {
-        // Offline fallback: serve index.html for navigation requests
-        if (event.request.mode === 'navigate') {
-          return caches.match('./index.html');
-        }
-      });
-    })
+    caches.open(CACHE_NAME).then((cache) =>
+      cache.match(event.request).then((cached) => {
+        if (cached) return cached;
+        return fetch(event.request).then((response) => {
+          if (response.ok && event.request.method === 'GET') {
+            cache.put(event.request, response.clone());
+          }
+          return response;
+        }).catch(() => {
+          // Offline fallback: serve index.html for navigation requests
+          if (event.request.mode === 'navigate') {
+            return cache.match('./index.html');
+          }
+        });
+      })
+    )
   );
 });

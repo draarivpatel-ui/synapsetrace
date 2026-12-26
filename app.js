@@ -20,6 +20,7 @@ import {
   hhToCSV, axonToCSV, stdpCurveToCSV, stdpTraceToCSV,
   toJSON, buildExportPackage, downloadFile,
 } from './src/export.js';
+import { buildTakeaway } from './src/takeaway.js';
 
 // ---------- State ----------
 const state = {
@@ -78,6 +79,7 @@ function initTabs() {
       });
 
       refreshAllPlots();
+      updateTakeaway();
     });
   });
 }
@@ -306,6 +308,7 @@ function runHH() {
   state.hhResult = result;
   plotHH(result);
   updateHHStats(result);
+  updateTakeaway();
 }
 
 function resetHH() {
@@ -524,6 +527,7 @@ function runAxon() {
   state.axonResult = result;
   plotAxon(result);
   updateAxonStats(result);
+  updateTakeaway();
 }
 
 function resetAxon() {
@@ -878,6 +882,7 @@ function runSTDP() {
 
   plotSTDP(curve, state.stdpResult, pairingDt);
   updateSTDPStats(state.stdpResult, pairingDt);
+  updateTakeaway();
 }
 
 function resetSTDP() {
@@ -999,11 +1004,11 @@ function exportSTDPJSON() {
   downloadFile(toJSON(pkg), 'synapsetrace-stdp.json', 'application/json');
 }
 
-// ---------- Guided Demo ----------
+// ---------- Show Me Tour ----------
 const DEMO_STEPS = [
   {
-    title: 'Welcome to SynapseTrace',
-    body: 'This guided tour walks through six key experiments demonstrating the scientific depth of this simulator. Each step auto-configures the controls and runs the simulation so you can see the results immediately.',
+    title: 'Six experiments, one click each',
+    body: 'Each step sets the controls and runs a live simulation. Fire an action potential, abolish it with TTX, block conduction with demyelination, flip synaptic plasticity from LTP to LTD, and export the data.',
     tab: null,
     action: null,
     highlight: null,
@@ -1164,6 +1169,18 @@ function showDemoStep(index) {
 
 function clearDemoHighlight() {
   $$('.demo-highlight').forEach((el) => el.classList.remove('demo-highlight'));
+}
+
+// ---------- Live Takeaway Banner ----------
+function updateTakeaway() {
+  const el = $('#takeaway-text');
+  if (!el) return;
+  const sentence = buildTakeaway(state.activeTab, {
+    hhResult: state.hhResult,
+    axonResult: state.axonResult,
+    stdpResult: state.stdpResult,
+  });
+  if (sentence) el.textContent = sentence;
 }
 
 // ---------- Refresh ----------

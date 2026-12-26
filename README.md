@@ -47,18 +47,20 @@ Spike-Timing-Dependent Plasticity based on Bi & Poo (1998):
 - LTP (dt > 0) vs LTD (dt < 0) direction flip demonstration
 - STDP window curve and weight evolution plots
 
-### 4. Guided Demo
+### 4. Show Me Tour
 
 Six-step interactive tour built into the UI:
 
-1. Welcome and overview
+1. Overview: six experiments, one click each
 2. Resting state and action potential generation
 3. TTX blocks sodium channels (AP abolished)
 4. Demyelination causes conduction slowing and block
 5. STDP: timing determines plasticity direction (LTP/LTD flip)
 6. CSV/JSON data export
 
-Keyboard navigation (arrow keys, Escape) supported. Click "Guided Demo" to start.
+Keyboard navigation (arrow keys, Escape) supported. Click "Show me" to start.
+
+A live takeaway banner at the top of the workspace summarizes the active simulation in one plain-English sentence computed directly from the current simulation state (spike count and peak for patch clamp, conduction velocity and safety factor for the axon, weight change for STDP).
 
 ## Technology
 
@@ -75,7 +77,7 @@ Keyboard navigation (arrow keys, Escape) supported. Click "Guided Demo" to start
 ```
 synapsetrace/
   index.html          Main application page
-  app.js              UI logic, plotting, guided demo
+  app.js              UI logic, plotting, Show me tour
   styles.css          Design system (light/dark themes)
   sw.js               Service worker for offline PWA
   manifest.json       PWA manifest
@@ -86,12 +88,14 @@ synapsetrace/
     axon.js           Myelinated axon / saltatory conduction simulator
     stdp.js           STDP plasticity simulator
     export.js         CSV/JSON export utilities
+    takeaway.js       Live takeaway sentence builder
   tests/
     hh.test.js        HH solver unit tests
     axon.test.js      Axon simulator unit tests
     stdp.test.js      STDP simulator unit tests
     export.test.js    Export module unit tests
     integration.test.js  Cross-module integration and benchmark tests
+    takeaway.test.js  Live takeaway banner and PWA cache tests
   scripts/
     check.js          Syntax, external URL, and .nojekyll verification
   package.json        npm scripts (test, check)
@@ -120,7 +124,7 @@ npm run check   # Verify syntax, zero external URLs, .nojekyll
 
 ### Test Coverage
 
-- 260 deterministic unit and integration tests across all modules (0 failures)
+- 270 deterministic unit and integration tests across all modules (0 failures)
 - RK4 stability, convergence, and `vtrap` singularity continuity verification
 - Resting potential (~-65 mV) and AP peak (>+25 mV) benchmarks
 - Absolute refractory period measurement
@@ -134,6 +138,7 @@ npm run check   # Verify syntax, zero external URLs, .nojekyll
 - Bi & Poo window parameter validation
 - Canvas DPR idempotency (no height explosion on Retina displays)
 - CSV/JSON export round-trip tests (including live pairing-protocol STDP CSV export)
+- Live takeaway sentence computed from simulation state for all three tabs, Show me CTA rename, and service worker v4 cache contract (precache paths verified on disk)
 - Cross-module determinism verification
 
 ## Scientific References

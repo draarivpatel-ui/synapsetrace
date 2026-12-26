@@ -29,7 +29,7 @@ SynapseTrace is a fully self-contained static web application that simulates thr
 
 3. **STDP Plasticity Simulator**: Spike-timing-dependent plasticity based on the Bi & Poo (1998) asymmetric exponential window. Users can sweep pre-post spike timing to see the LTP/LTD flip and run pairing protocols to observe weight evolution.
 
-A built-in 6-step guided demo walks judges through key experiments. Click "Guided Demo" to start.
+A built-in 6-step Show me tour walks judges through key experiments. Click "Show me" to start. A live takeaway banner at the top of the workspace summarizes the active simulation in one plain-English sentence computed from the current results.
 
 ## Judging Criteria Alignment
 
@@ -38,14 +38,14 @@ A built-in 6-step guided demo walks judges through key experiments. Click "Guide
 - **Hodgkin-Huxley model**: Exact 1952 parameters (Cm=1 uF/cm^2, gNa=120, gK=36, gL=0.3 mS/cm^2, ENa=50, EK=-77, EL=-54.387 mV). RK4 integration with convergence verification. Resting potential (-65 mV), AP peak (>+25 mV), absolute refractory period, and afterhyperpolarization all match published values.
 - **Saltatory conduction**: Multi-compartment cable model with IMEX integration (RK4 for ionic currents, implicit tridiagonal solve for axial coupling) and mammalian Ranvier nodal conductances (`gNaNode = 1500 mS/cm^2`, `gKNode = 80 mS/cm^2`, `gLeakNode = 2.0 mS/cm^2`) with exact nodal `ELNode` equilibrium at `-65 mV` (zero resting drift across 50 ms). Healthy 11-node and 21-node axons propagate regeneratively across all nodes (`21/21`, `CV ~ 26-32 m/s`, `SF ~ 4.25`). Safety factor is computed from nodal charge balance at each node `i > 0`: `SF_i = (Q_cap,i + Q_ion,supra,i) / Q_thr,i`, where `Q_thr,i = C_i * (V_AP - V_rest)`, `Q_cap,i = C_i * max(0, V_peak,i - V_rest)`, and `Q_ion,supra,i` is the trapezoidal integral of net inward ionic current `max(0, -I_Na - I_K - I_L)` above `V_AP = 0 mV` (`SF_i >= 1.0` iff node `i` fires; `SF < 1.0` on 30% MS conduction block and passive zero-channel controls).
 - **STDP**: Bi & Poo (1998) asymmetric exponential window. Default tau+ = 17 ms and tau- = 34 ms follow Bi & Poo (1998). Default A+ = 0.005 and A- = 0.00525 are educational model defaults. LTP for pre-before-post, LTD for post-before-pre, exact exponential decay verified.
-- **260 deterministic unit and integration tests** verify every claim with 0 failures. Tests cover RK4 stability, `vtrap` continuity, resting potential, AP peak, refractory period, TTX/TEA pharmacology, zero-drift 50 ms axon equilibrium, 11-node and 21-node regenerative saltatory conduction, passive control, demyelination slowing/block, charge-based safety factor bi-conditional, lesion-aware sweep, STDP window math, CSV/JSON export, canvas DPR idempotency, and cross-module determinism.
+- **270 deterministic unit and integration tests** verify every claim with 0 failures. Tests cover RK4 stability, `vtrap` continuity, resting potential, AP peak, refractory period, TTX/TEA pharmacology, zero-drift 50 ms axon equilibrium, 11-node and 21-node regenerative saltatory conduction, passive control, demyelination slowing/block, charge-based safety factor bi-conditional, lesion-aware sweep, STDP window math, CSV/JSON export, canvas DPR idempotency, and cross-module determinism.
 
 ### Innovation (25%)
 
 - **Zero-backend architecture**: The entire lab runs client-side. No server, no database, no API calls. Works fully offline via service worker.
 - **IMEX integration scheme**: Combination of explicit RK4 for stiff ionic channel dynamics with implicit backward Euler for axial cable coupling, solved via tridiagonal matrix algorithm. Computationally efficient and numerically stable.
 - **Interactive demyelination sweep**: Real-time visualization of conduction velocity and safety factor vs myelin integrity, directly linking cellular pathology to clinical symptoms.
-- **Guided demo**: 6-step interactive tour with keyboard navigation.
+- **Show me tour**: 6-step interactive walkthrough with keyboard navigation.
 
 ### Impact (20%)
 
@@ -55,7 +55,7 @@ A built-in 6-step guided demo walks judges through key experiments. Click "Guide
 
 ### Execution (15%)
 
-- **260 deterministic tests** passing with 0 failures (`npm test`) and 4/4 automated verification checks (`npm run check`)
+- **270 deterministic tests** passing with 0 failures (`npm test`) and 4/4 automated verification checks (`npm run check`)
 - **Zero external runtime dependencies**: No CDNs, no Google Fonts, no external JS/CSS. Fully self-contained.
 - **PWA ready**: Service worker enables offline use. Installable on mobile and desktop.
 - **Responsive design**: Works on mobile and desktop.
@@ -65,7 +65,8 @@ A built-in 6-step guided demo walks judges through key experiments. Click "Guide
 
 - **Clinical/editorial design**: Clean light and dark themes with careful typography and spacing.
 - **Real-time Canvas plots**: Membrane voltage traces, gating variable overlays, phase portraits, axon heatmaps, demyelination sweep curves, and STDP curves.
-- **Guided demo**: 6-step interactive tour with keyboard navigation.
+- **Live takeaway banner**: one plain-English sentence at the top of the workspace computed directly from the active simulation state.
+- **Show me tour**: 6-step interactive walkthrough with keyboard navigation.
 - **Professional documentation**: Comprehensive README, this submission pack, and inline code comments.
 
 ## Technology Stack
@@ -80,7 +81,7 @@ A built-in 6-step guided demo walks judges through key experiments. Click "Guide
 
 ```
 Run with:
-npm test        # 260 deterministic unit and integration tests (0 failures)
+npm test        # 270 deterministic unit and integration tests (0 failures)
 npm run check   # Syntax, external URL, .nojekyll, and docs checks
 ```
 
@@ -90,6 +91,7 @@ Test files:
 - tests/stdp.test.js: STDP plasticity simulator tests
 - tests/export.test.js: CSV/JSON export tests
 - tests/integration.test.js: Cross-module integration and benchmark tests
+- tests/takeaway.test.js: Live takeaway banner and PWA cache tests
 
 ## AI-Assisted Development Disclosure
 
