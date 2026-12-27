@@ -34,6 +34,14 @@ import {
   buildChartModel, buildMyelinationChartSVG,
   buildPresetButtons, buildStatusReadout,
 } from './src/myelination-svg.js';
+import {
+  runSTDPWindowSweep, computeAllPairingCounts, computePairingAccumulation,
+  buildSTDPWindowChartModel, buildSTDPWindowChartSVG,
+  buildSTDPPresetButtons, buildSTDPPairingToggle,
+  buildSTDPWindowStatusReadout, buildSTDPWindowSummary,
+  stdpWindowToCSV, nearestSweepIndex, classifyDT,
+  STDP_WINDOW_PRESETS, STDP_PAIRING_COUNTS,
+} from './src/stdp-window.js';
 
 // ---------- State ----------
 const state = {
@@ -48,6 +56,9 @@ const state = {
   demoActive: false,
   myelinationSweep: null,
   myelinationSelectedIndex: 0,
+  stdpWindowSweep: null,
+  stdpWindowSelectedDt: 10,
+  stdpWindowPairingCount: 10,
 };
 
 // ---------- DOM Helpers ----------
@@ -944,6 +955,7 @@ function initSTDP() {
 
   updateAllSTDPLabels();
   runSTDP();
+  initSTDPWindowExplorer();
 }
 
 function updateSTDPLabel(id) {
@@ -998,6 +1010,8 @@ function runSTDP() {
   updateSTDPStats(state.stdpResult, pairingDt);
   updateTakeaway();
   scheduleHashUpdate();
+  // Refresh the v7 window explorer with updated params
+  if (state.stdpWindowSweep) runSTDPWindowExplorer();
 }
 
 function resetSTDP() {
@@ -1119,6 +1133,145 @@ function exportSTDPJSON() {
   downloadFile(toJSON(pkg), 'synapsetrace-stdp.json', 'application/json');
 }
 
+// ---------- STDP Timing-Window & Spike-Pairing Explorer (v7) ----------
+
+/**
+ * Run the STDP window sweep and render the interactive explorer.
+ * Computes live from the stdp.js engine across dt in [-50, +50] ms.
+ */
+function runSTDPWindowExplorer() {
+  const params = getSTDPParams();
+  state.stdpWindowSweep = runSTDPWindowSweep({
+    dtMin: -50,
+    dtMax: 50,
+    dtStep: 1,
+    params,
+  });
+  renderSTDPWindowExplorer();
+}
+
+/**
+ * Render the STDP window explorer: preset buttons, SVG chart,
+ * pairing toggle, status readout.
+ * All DOM construction via createElement/createElementNS + textContent.
+ */
+function renderSTDPWindowExplorer() {
+  if (!state.stdpWindowSweep) return;
+
+  const sweep = state.stdpWindowSweep;
+  const selectedDt = state.stdpWindowSelectedDt;
+  const pairingCount = state.stdpWindowPairingCount;
+  const params = getSTDPParams();
+
+  const idx = nearestSweepIndex(sweep.dt, selectedDt);
+  const actualDt = sweep.dt[idx];
+  const actualDW = sweep.dW[idx];
+  const direction = classifyDT(actualDt);
+
+  const pairingResults = computeAllPairingCounts(actualDt, { params });
+  const activePairing = pairingResults.find((r) => r.numPairings === pairingCount) || pairingResults[0];
+
+  // Track whether the scrubber had focus before re-render so we can
+  // restore it afterward (keyboard users should not lose their place).
+  const hadSliderFocus = document.activeElement &&
+    document.activeElement.getAttribute &&
+    document.activeElement.getAttribute('role') === 'slider' &&
+    document.activeElement.closest &&
+    document.activeElement.closest('#stdp-window-chart-container');
+
+  // ----- Preset buttons -----
+  const presetsContainer = $('#stdp-window-presets-container');
+  if (presetsContainer) {
+    presetsContainer.innerHTML = '';
+    const buttons = buildSTDPPresetButtons(actualDt, {
+      onSelectDt: (dt) => selectSTDPWindowDt(dt),
+    });
+    presetsContainer.appendChild(buttons);
+  }
+
+  // ----- SVG chart -----
+  const chartContainer = $('#stdp-window-chart-container');
+  if (chartContainer) {
+    chartContainer.innerHTML = '';
+    const model = buildSTDPWindowChartModel(sweep, actualDt);
+    const svg = buildSTDPWindowChartSVG(model, {
+      onSelectDt: (dt) => selectSTDPWindowDt(dt),
+    });
+    chartContainer.appendChild(svg);
+
+    // Restore focus to the new slider if it had focus before re-render
+    if (hadSliderFocus) {
+      const newSlider = chartContainer.querySelector("[role='slider']");
+      if (newSlider) newSlider.focus();
+    }
+  }
+
+  // ----- Pairing count toggle -----
+  const pairingContainer = $('#stdp-window-pairing-container');
+  if (pairingContainer) {
+    pairingContainer.innerHTML = '';
+    const toggle = buildSTDPPairingToggle(pairingCount, {
+      onSelectCount: (count) => selectSTDPWindowPairingCount(count),
+    });
+    pairingContainer.appendChild(toggle);
+  }
+
+  // ----- Status readout -----
+  const statusContainer = $('#stdp-window-status-container');
+  if (statusContainer) {
+    statusContainer.innerHTML = '';
+    const readout = buildSTDPWindowStatusReadout({
+      dt: actualDt,
+      dW: actualDW,
+      direction,
+      pairingResult: activePairing,
+    });
+    statusContainer.appendChild(readout);
+  }
+}
+
+/**
+ * Handle dt selection from preset buttons or scrubber.
+ */
+function selectSTDPWindowDt(dt) {
+  if (!state.stdpWindowSweep) return;
+  const idx = nearestSweepIndex(state.stdpWindowSweep.dt, dt);
+  state.stdpWindowSelectedDt = state.stdpWindowSweep.dt[idx];
+  renderSTDPWindowExplorer();
+}
+
+/**
+ * Handle pairing-count toggle selection.
+ */
+function selectSTDPWindowPairingCount(count) {
+  state.stdpWindowPairingCount = count;
+  renderSTDPWindowExplorer();
+}
+
+/**
+ * Export the STDP window curve and pairing accumulation as OWASP-safe CSV.
+ */
+function exportSTDPWindowCSV() {
+  if (!state.stdpWindowSweep) return;
+  const params = getSTDPParams();
+  const idx = nearestSweepIndex(state.stdpWindowSweep.dt, state.stdpWindowSelectedDt);
+  const actualDt = state.stdpWindowSweep.dt[idx];
+  const pairingResults = computeAllPairingCounts(actualDt, { params });
+  const csv = stdpWindowToCSV(state.stdpWindowSweep, pairingResults, params);
+  downloadFile(csv, 'synapsetrace-stdp-window.csv', 'text/csv');
+}
+
+/**
+ * Initialize the STDP window explorer.
+ */
+function initSTDPWindowExplorer() {
+  const exportBtn = $('#stdp-window-export-csv');
+  if (exportBtn) {
+    exportBtn.addEventListener('click', exportSTDPWindowCSV);
+  }
+  runSTDPWindowExplorer();
+}
+
 // ---------- Shareable Experiment Links ----------
 let shareHashTimer = null;
 let copiedTimer = null;
@@ -1223,12 +1376,23 @@ function copyShareLink() {
  * Populate the print-only summary sheet from current results.
  */
 function updatePrintSheet() {
+  // Compute STDP window explorer data for print sheet
+  let stdpWindowData = null;
+  if (state.activeTab === 'stdp' && state.stdpWindowSweep) {
+    const params = getSTDPParams();
+    const idx = nearestSweepIndex(state.stdpWindowSweep.dt, state.stdpWindowSelectedDt);
+    const actualDt = state.stdpWindowSweep.dt[idx];
+    const pairingResults = computeAllPairingCounts(actualDt, { params });
+    stdpWindowData = buildSTDPWindowSummary(state.stdpWindowSweep, actualDt, pairingResults);
+  }
+
   const summary = buildPrintSummary(state.activeTab, {
     hhResult: state.hhResult,
     axonResult: state.axonResult,
     stdpResult: state.stdpResult,
     myelinationSweep: state.myelinationSweep,
     myelinationSelectedIndex: state.myelinationSelectedIndex,
+    stdpWindow: stdpWindowData,
   });
   if (!summary) return;
 
@@ -1318,6 +1482,54 @@ function updatePrintSheet() {
     }
   } else if (myelinSection) {
     myelinSection.hidden = true;
+  }
+
+  // ----- STDP window explorer print section (stdp tab only) -----
+  const stdpWindowSection = $('#print-sheet-stdp-window');
+  const stdpWindowTable = $('#print-sheet-stdp-window-table');
+  const stdpWindowNote = $('#print-sheet-stdp-window-note');
+
+  if (summary.stdpWindow && stdpWindowSection && stdpWindowTable) {
+    stdpWindowSection.hidden = false;
+    stdpWindowTable.innerHTML = '';
+
+    // Header row
+    const thead = document.createElement('thead');
+    const headerRow = document.createElement('tr');
+    for (const h of ['Pairings', 'Single dW', 'w_final', 'Change', '% Change', 'Clamped']) {
+      const th = document.createElement('th');
+      th.textContent = h;
+      headerRow.appendChild(th);
+    }
+    thead.appendChild(headerRow);
+    stdpWindowTable.appendChild(thead);
+
+    // Data rows
+    const tbody = document.createElement('tbody');
+    for (const row of summary.stdpWindow.pairingRows) {
+      const tr = document.createElement('tr');
+      const cells = [
+        String(row.numPairings),
+        row.singleDW,
+        row.wFinal,
+        row.totalChange,
+        row.pctChange,
+        row.clamped,
+      ];
+      for (const cellText of cells) {
+        const td = document.createElement('td');
+        td.textContent = cellText;
+        tr.appendChild(td);
+      }
+      tbody.appendChild(tr);
+    }
+    stdpWindowTable.appendChild(tbody);
+
+    if (stdpWindowNote) {
+      stdpWindowNote.textContent = summary.stdpWindow.outcome;
+    }
+  } else if (stdpWindowSection) {
+    stdpWindowSection.hidden = true;
   }
 }
 
@@ -1526,6 +1738,11 @@ function refreshAllPlots() {
   }
   if (state.activeTab === 'stdp' && state.stdpResult && state.stdpCurveData) {
     plotSTDP(state.stdpCurveData, state.stdpResult, state.stdpResult.pairingDt);
+    if (state.stdpWindowSweep) {
+      renderSTDPWindowExplorer();
+    } else {
+      runSTDPWindowExplorer();
+    }
   }
 }
 

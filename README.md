@@ -47,6 +47,19 @@ Spike-Timing-Dependent Plasticity based on Bi & Poo (1998):
 - LTP (dt > 0) vs LTD (dt < 0) direction flip demonstration
 - STDP window curve and weight evolution plots
 
+### 3b. Interactive STDP Timing-Window & Spike-Pairing Curve Explorer (v7)
+
+A dedicated interactive explorer for the Bi & Poo (1998) asymmetric learning window across the full causal/anti-causal range:
+
+- Dense sweep of pre-to-post spike timing offsets (dt from -50 ms anti-causal LTD to +50 ms causal LTP) computed live from the STDP engine at every 1 ms step
+- Pure-DOM SVG learning-window curve with LTP positive quadrant, LTD negative quadrant, zero crossing at dt = 0, and an active dt marker
+- Accessible role="slider" scrubber (ArrowLeft/ArrowRight/Home/End keyboard support, aria-live="polite" readout)
+- 5 clickable quick-timing preset buttons (-20ms LTD, -10ms Strong LTD, 0ms Coincident, +10ms Strong LTP, +25ms Weak LTP), each >= 44x44px
+- Pairing-count toggle (1 pair, 10 pairs, 30 pairs) showing exact single-pair dW and multi-pair final synaptic weight (w0 -> w_final, % change) with exact clamping to [wMin, wMax]
+- OWASP-safe CSV export of the full window curve and pairing accumulation table (formula-injection neutralized, RFC 4180 quoting)
+- Compact integration into the @media print lab summary sheet via beforeprint, preserving the non-clinical educational boundary on both screen and print
+- WCAG AA contrast (>= 4.5:1 text, >= 3.0:1 lines) verified in both light and dark themes across 6 viewport/theme configurations
+
 ### 4. Show Me Tour
 
 Six-step interactive tour built into the UI:
@@ -62,11 +75,11 @@ Keyboard navigation (arrow keys, Escape) supported. Click "Show me" to start.
 
 A live takeaway banner at the top of the workspace summarizes the active simulation in one plain-English sentence computed directly from the current simulation state (spike count and peak for patch clamp, conduction velocity and safety factor for the axon, weight change for STDP).
 
-### 5. Zero-Backend Shareable Experiment Links (v5)
+### 5. Zero-Backend Shareable Experiment Links (v5, unchanged in v7)
 
 Encode the active preset and biophysical stimulation parameters into the URL hash (`#sim=...`) with a Copy Share Link button. The link fully reproduces the experiment on any device with no server, database, or tracking. Strictly sanitized on decode: every value is clamped to its slider range, unknown keys and tabs are rejected, and 75+ hostile/malformed hash payloads (script injection, SQL injection, path traversal, null bytes, format strings, prototype pollution, overlong UTF-8, CRLF injection, XXE, and more) are fuzzed to confirm safe fallback to defaults without errors. The button shows a WCAG AA `.copied` confirmation state.
 
-### 6. Ink-Friendly 1-Page Print Lab Summary Sheet (v5)
+### 6. Ink-Friendly 1-Page Print Lab Summary Sheet (v5, extended in v7)
 
 A Print Lab Sheet button triggers a clean `@media print` layout that summarizes the active axonal/synaptic configuration, safety-factor and propagation metrics, STDP protocol result, and an explicit educational/non-clinical boundary disclaimer. The print sheet is hidden on screen and renders as a single ink-friendly black-on-white page.
 
@@ -87,7 +100,7 @@ synapsetrace/
   index.html          Main application page
   app.js              UI logic, plotting, Show me tour, share links, print sheet
   styles.css          Design system (light/dark themes, print layout)
-  sw.js               Service worker for offline PWA (v5)
+  sw.js               Service worker for offline PWA (v7)
   manifest.json       PWA manifest
   .nojekyll           GitHub Pages configuration
   LICENSE             MIT License
@@ -99,6 +112,9 @@ synapsetrace/
     takeaway.js       Live takeaway sentence builder
     share.js          URL hash encode/decode for shareable experiment links
     printsheet.js     Print lab summary sheet builder
+    myelination.js    Myelination trade-off lab pure analysis helpers
+    myelination-svg.js  Safe-DOM SVG builder for the myelination lab
+    stdp-window.js    STDP timing-window & spike-pairing explorer (v7)
   tests/
     hh.test.js        HH solver unit tests
     axon.test.js      Axon simulator unit tests
@@ -109,8 +125,10 @@ synapsetrace/
     share.test.js     URL hash round-trip and 75+ hostile fuzz tests
     printsheet.test.js  Print summary builder and disclaimer tests
     accessibility.test.js  WCAG contrast, touch target, and disclaimer regression tests
+    myelination.test.js  Myelination lab sweep, SVG, and accessibility tests
+    stdp-window.test.js  STDP window explorer, CSV safety, and v7 parity tests
   scripts/
-    check.js          Syntax, external URL, dash, Math.random, SW v5 verification
+    check.js          Syntax, external URL, dash, Math.random, SW v7 verification
   package.json        npm scripts (test, check)
 ```
 
@@ -137,7 +155,7 @@ npm run check   # Verify syntax, zero external URLs, .nojekyll
 
 ### Test Coverage
 
-- 331 deterministic unit and integration tests across all modules (0 failures)
+- 463 deterministic unit and integration tests across all modules (0 failures)
 - RK4 stability, convergence, and `vtrap` singularity continuity verification
 - Resting potential (~-65 mV) and AP peak (>+25 mV) benchmarks
 - Absolute refractory period measurement
@@ -151,39 +169,39 @@ npm run check   # Verify syntax, zero external URLs, .nojekyll
 - Bi & Poo window parameter validation
 - Canvas DPR idempotency (no height explosion on Retina displays)
 - CSV/JSON export round-trip tests (including live pairing-protocol STDP CSV export)
-- Live takeaway sentence computed from simulation state for all three tabs, Show me CTA rename, and service worker v5 cache contract (precache paths verified on disk, `ignoreSearch`, prefix-scoped cleanup)
+- Live takeaway sentence computed from simulation state for all three tabs, Show me CTA rename, and service worker v7 cache contract (precache paths verified on disk, `ignoreSearch`, prefix-scoped cleanup)
 - URL hash encode/decode round-trip for all three tabs with default and custom values
 - 75+ hostile/malformed hash fuzz inputs (script/SQL/LDAP/XPath/command injection, path traversal, null bytes, format strings, prototype pollution, overlong UTF-8, CRLF injection, XXE, numeric edge cases, structural attacks) all falling back safely
 - Print summary builder structure, configuration/metrics content, disclaimer presence, and no-dash verification for all three experiment types
 - Accessibility regression: footer educational disclaimer, `--border-strong` >= 3.0:1 in both themes (WCAG 1.4.11), range input 44px touch targets with 6px visual track, `.header-right` flex-wrap, button label spans for mobile collapse
+- STDP window explorer: exact match against src/stdp.js at every dt in [-50,+50], causal LTP (dt > 0 => dW > 0), anti-causal LTD (dt < 0 => dW < 0), exponential decay monotonicity (|dW@+5ms| > |dW@+20ms| > |dW@+45ms|), weight clamping on 30-pair accumulation, OWASP CSV formula-injection safety, safe-DOM SVG construction (zero innerHTML), role="slider" keyboard accessibility (ArrowLeft/ArrowRight/Home/End), preset buttons >= 44px, and zero diff in pre-existing core biophysics files & LICENSE
 - Cross-module determinism verification
 
-### Browser Verification (v5, 6-config matrix)
+### Browser Verification (v7, 6-config matrix)
 
 Real headless Chromium CDP verification across 6 matrix combinations (320x640, 390x844, 1280x800, each in light and dark themes):
 
-| Config | Overflow | scrollWidth | Border min | Text min | Range heights | Errors |
-|--------|----------|-------------|------------|----------|---------------|--------|
-| 320x640 light | 0px | 320 | 4.34:1 | 4.76:1 | 44,44,44,44,44,44 | 0 |
-| 320x640 dark | 0px | 320 | 4.04:1 | 5.71:1 | 44,44,44,44,44,44 | 0 |
-| 390x844 light | 0px | 390 | 4.34:1 | 4.76:1 | 44,44,44,44,44,44 | 0 |
-| 390x844 dark | 0px | 390 | 4.04:1 | 5.71:1 | 44,44,44,44,44,44 | 0 |
-| 1280x800 light | 0px | 1280 | 4.34:1 | 4.76:1 | n/a (desktop) | 0 |
-| 1280x800 dark | 0px | 1280 | 4.04:1 | 5.71:1 | n/a (desktop) | 0 |
+| Config | Overflow | Console | Page | External | Text min | Line min | <44px | Errors |
+|--------|----------|---------|------|----------|----------|----------|-------|--------|
+| 320x640 light | 0px | 0 | 0 | 0 | 4.76:1 | 3.30:1 | 0 | 0 |
+| 320x640 dark | 0px | 0 | 0 | 0 | 5.29:1 | 3.03:1 | 0 | 0 |
+| 390x844 light | 0px | 0 | 0 | 0 | 4.76:1 | 3.30:1 | 0 | 0 |
+| 390x844 dark | 0px | 0 | 0 | 0 | 5.29:1 | 3.03:1 | 0 | 0 |
+| 1280x800 light | 0px | 0 | 0 | 0 | 4.76:1 | 3.30:1 | n/a | 0 |
+| 1280x800 dark | 0px | 0 | 0 | 0 | 5.29:1 | 3.03:1 | n/a | 0 |
 
 - 0 console errors, 0 page errors, 0 external requests in all 6 combinations
 - 0px horizontal overflow at 320px, 390px, and 1280px (verified live via CDP, not CSS inspection)
-- 17/17 interactive controls >= 44x44px at 320px and 390px viewports (all buttons, tabs, and range inputs)
-- All 6 range inputs measure exactly 44px tall on mobile (44px hit area with 6px visual track via pseudo-elements)
-- `--border-strong` WCAG 1.4.11 contrast (target >= 3.0:1):
-  - Light `#64748b`: 4.76:1 vs `#ffffff` (elevated), 4.55:1 vs `#f8fafc` (bg), 4.34:1 vs `#f1f5f9` (subtle)
-  - Dark `#94a3b8`: 5.71:1 vs `#1e293b` (elevated), 6.96:1 vs `#0f172a` (bg), 4.04:1 vs `#334155` (subtle)
-- All text passes WCAG AA (>= 4.5:1 normal, >= 3.0:1 large) in both themes
+- 0 interactive controls < 44x44px at 320px and 390px viewports (all buttons, tabs, range inputs, preset buttons, pairing toggles, and SVG scrubber)
+- STDP window explorer fully interactive in all 6 configs: 5 preset buttons clickable, role="slider" scrubber responds to ArrowLeft/ArrowRight/Home/End, pairing-count toggle (1/10/30) updates live readout, CSV export downloads `synapsetrace-stdp-window.csv`
+- All new SVG text passes WCAG AA (>= 4.5:1) in both themes; all new SVG lines pass WCAG 1.4.11 (>= 3.0:1)
   - Lowest light-mode text contrast: 4.76:1
-  - Lowest dark-mode text contrast: 5.71:1
+  - Lowest dark-mode text contrast: 5.29:1
+  - Lowest light-mode line contrast: 3.30:1
+  - Lowest dark-mode line contrast: 3.03:1
+- `beforeprint` populates the STDP window print table (3 pairing rows) with the educational non-clinical disclaimer intact
+- Active `synapsetrace-v7` service worker with prefix-scoped cache cleanup and `ignoreSearch`; old v6 cache purged; offline reload serves the full app
 - Footer displays "Educational simulation only. Not for clinical or diagnostic use."
-- Active `synapsetrace-v5` service worker with prefix-scoped cache cleanup and `ignoreSearch`
-- Standalone `<h1>` with no eyebrow above and no tagline below
 - Share button, Print button, and Show me button present and visible in all combinations
 - Print sheet hidden on screen, visible only in `@media print`
 

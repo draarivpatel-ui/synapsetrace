@@ -410,6 +410,22 @@
                 <span class="stat-value" id="stat-w-type">--</span>
               </div>
             </div>
+
+            <!-- Interactive Bi & Poo STDP Timing-Window & Spike-Pairing Curve Explorer (v7) -->
+            <div class="plot-card stdp-window-lab-card">
+              <div class="plot-header">
+                <h3>STDP Timing-Window &amp; Spike-Pairing Explorer: &Delta;t &isin; [&minus;50ms, +50ms]</h3>
+              </div>
+              <p class="stdp-window-lab-desc">Scrub the timing offset or click a preset to explore the Bi &amp; Poo (1998) asymmetric learning window. Toggle pairing counts to see multi-pair weight accumulation with exact clamping. All values computed live from the STDP engine.</p>
+              <div id="stdp-window-presets-container"></div>
+              <div id="stdp-window-chart-container"></div>
+              <div id="stdp-window-pairing-container"></div>
+              <div id="stdp-window-status-container"></div>
+              <div class="button-row">
+                <button id="stdp-window-export-csv" class="btn btn-ghost">Export Window CSV</button>
+              </div>
+              <p class="stdp-window-disclaimer">Educational simulation only. Not for clinical or diagnostic use.</p>
+            </div>
           </div>
         </div>
       </section>
@@ -437,6 +453,11 @@
         <h2 class="print-sheet-heading">Myelination Trade-Off Lab Sweep</h2>
         <table class="print-sheet-myelin-table" id="print-sheet-myelin-table"></table>
         <p class="print-sheet-myelin-note" id="print-sheet-myelin-note"></p>
+      </div>
+      <div class="print-sheet-stdp-window" id="print-sheet-stdp-window" hidden>
+        <h2 class="print-sheet-heading">STDP Timing-Window &amp; Spike-Pairing Explorer</h2>
+        <table class="print-sheet-stdp-window-table" id="print-sheet-stdp-window-table"></table>
+        <p class="print-sheet-stdp-window-note" id="print-sheet-stdp-window-note"></p>
       </div>
       <footer class="print-sheet-footer">
         <p class="print-sheet-disclaimer" id="print-sheet-disclaimer"></p>

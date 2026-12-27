@@ -2,7 +2,7 @@
  * SynapseTrace - Live Takeaway Banner Tests
  * Verifies the first-10-seconds takeaway sentence is computed from live
  * simulation state (never hardcoded), the Show me CTA rename, and the
- * service worker v6 cache contract.
+ * service worker v7 cache contract.
  */
 
 import { test } from 'node:test';
@@ -160,16 +160,16 @@ test('UI: index.html has the live takeaway banner and the Show me CTA', async ()
   assert.ok(appSrc.includes('updateTakeaway()'), 'app.js should call updateTakeaway()');
 });
 
-test('SW: cache v6, precache paths exist on disk, fetch scoped to CACHE_NAME with ignoreSearch', async () => {
+test('SW: cache v7, precache paths exist on disk, fetch scoped to CACHE_NAME with ignoreSearch', async () => {
   const fs = await import('node:fs');
   const path = await import('node:path');
   const url = await import('node:url');
   const repoRoot = path.resolve(path.dirname(url.fileURLToPath(import.meta.url)), '..');
   const swSrc = fs.readFileSync(path.join(repoRoot, 'sw.js'), 'utf8');
 
-  // Cache version bumped to v6
-  assert.ok(swSrc.includes("const CACHE_NAME = 'synapsetrace-v6'"),
-    'sw.js CACHE_NAME should be synapsetrace-v6');
+  // Cache version bumped to v7
+  assert.ok(swSrc.includes("const CACHE_NAME = 'synapsetrace-v7'"),
+    'sw.js CACHE_NAME should be synapsetrace-v7');
 
   // Activate cleanup strictly scoped to synapsetrace-* caches
   assert.ok(swSrc.includes("k.startsWith('synapsetrace-') && k !== CACHE_NAME"),
@@ -192,7 +192,7 @@ test('SW: cache v6, precache paths exist on disk, fetch scoped to CACHE_NAME wit
   const assetsMatch = swSrc.match(/const ASSETS = \[([\s\S]*?)\];/);
   assert.ok(assetsMatch, 'ASSETS array must exist');
   const paths = [...assetsMatch[1].matchAll(/'([^']+)'/g)].map((m) => m[1]);
-  assert.ok(paths.length >= 14, 'ASSETS should list all runtime files including myelination modules');
+  assert.ok(paths.length >= 15, 'ASSETS should list all runtime files including myelination and stdp-window modules');
   for (const p of paths) {
     const diskPath = path.join(repoRoot, p);
     assert.ok(fs.existsSync(diskPath), `precached path missing on disk: ${p}`);
@@ -207,4 +207,6 @@ test('SW: cache v6, precache paths exist on disk, fetch scoped to CACHE_NAME wit
     'myelination module must be precached for offline use');
   assert.ok(paths.includes('./src/myelination-svg.js'),
     'myelination-svg module must be precached for offline use');
+  assert.ok(paths.includes('./src/stdp-window.js'),
+    'stdp-window module must be precached for offline use');
 });
