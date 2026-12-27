@@ -24,6 +24,14 @@
         </div>
       </div>
       <div class="header-right">
+        <button id="share-btn" class="btn btn-secondary" aria-label="Copy shareable experiment link">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+          <span id="share-btn-label">Copy Share Link</span>
+        </button>
+        <button id="print-btn" class="btn btn-secondary" aria-label="Print lab summary sheet">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9V2h12v7"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
+          Print Lab Sheet
+        </button>
         <button id="theme-toggle" class="btn-icon" aria-label="Toggle dark mode" title="Toggle theme">
           <svg class="icon-sun" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg>
           <svg class="icon-moon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
@@ -394,6 +402,31 @@
         </div>
       </section>
     </main>
+
+    <!-- Print-only lab summary sheet (visible only in @media print) -->
+    <section id="print-sheet" class="print-sheet" aria-hidden="true">
+      <header class="print-sheet-header">
+        <h1 class="print-sheet-title">SynapseTrace Lab Summary</h1>
+        <p class="print-sheet-subtitle" id="print-sheet-experiment">--</p>
+      </header>
+      <div class="print-sheet-model" id="print-sheet-model"></div>
+      <div class="print-sheet-columns">
+        <div class="print-sheet-block">
+          <h2 class="print-sheet-heading">Configuration</h2>
+          <table class="print-sheet-table" id="print-sheet-config"></table>
+        </div>
+        <div class="print-sheet-block">
+          <h2 class="print-sheet-heading">Results</h2>
+          <table class="print-sheet-table" id="print-sheet-metrics"></table>
+        </div>
+      </div>
+      <div class="print-sheet-outcome" id="print-sheet-outcome"></div>
+      <footer class="print-sheet-footer">
+        <p class="print-sheet-disclaimer" id="print-sheet-disclaimer"></p>
+        <p class="print-sheet-disclaimer-long" id="print-sheet-disclaimer-long"></p>
+        <p class="print-sheet-generated" id="print-sheet-generated"></p>
+      </footer>
+    </section>
 
     <!-- Footer -->
     <footer class="footer">

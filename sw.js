@@ -1,5 +1,5 @@
-/* SynapseTrace Service Worker - Offline-first PWA */
-const CACHE_NAME = 'synapsetrace-v4';
+/* SynapseTrace Service Worker - Offline-first PWA (v5) */
+const CACHE_NAME = 'synapsetrace-v5';
 const ASSETS = [
   './',
   './index.html',
@@ -11,6 +11,8 @@ const ASSETS = [
   './src/stdp.js',
   './src/export.js',
   './src/takeaway.js',
+  './src/share.js',
+  './src/printsheet.js',
 ];
 
 self.addEventListener('install', (event) => {
@@ -32,7 +34,7 @@ self.addEventListener('activate', (event) => {
 self.addEventListener('fetch', (event) => {
   event.respondWith(
     caches.open(CACHE_NAME).then((cache) =>
-      cache.match(event.request).then((cached) => {
+      cache.match(event.request, { ignoreSearch: true }).then((cached) => {
         if (cached) return cached;
         return fetch(event.request).then((response) => {
           if (response.ok && event.request.method === 'GET') {

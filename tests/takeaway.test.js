@@ -160,29 +160,31 @@ test('UI: index.html has the live takeaway banner and the Show me CTA', async ()
   assert.ok(appSrc.includes('updateTakeaway()'), 'app.js should call updateTakeaway()');
 });
 
-test('SW: cache v4, precache paths exist on disk, fetch scoped to CACHE_NAME', async () => {
+test('SW: cache v5, precache paths exist on disk, fetch scoped to CACHE_NAME with ignoreSearch', async () => {
   const fs = await import('node:fs');
   const path = await import('node:path');
   const url = await import('node:url');
   const repoRoot = path.resolve(path.dirname(url.fileURLToPath(import.meta.url)), '..');
   const swSrc = fs.readFileSync(path.join(repoRoot, 'sw.js'), 'utf8');
 
-  // Cache version bumped
-  assert.ok(swSrc.includes("const CACHE_NAME = 'synapsetrace-v4'"),
-    'sw.js CACHE_NAME should be synapsetrace-v4');
+  // Cache version bumped to v5
+  assert.ok(swSrc.includes("const CACHE_NAME = 'synapsetrace-v5'"),
+    'sw.js CACHE_NAME should be synapsetrace-v5');
 
   // Activate cleanup strictly scoped to synapsetrace-* caches
   assert.ok(swSrc.includes("k.startsWith('synapsetrace-') && k !== CACHE_NAME"),
     'activate cleanup must be scoped to synapsetrace-* and skip CACHE_NAME');
 
-  // Fetch matching scoped inside caches.open(CACHE_NAME)
+  // Fetch matching scoped inside caches.open(CACHE_NAME) with ignoreSearch
   const fetchMatch = swSrc.match(/self\.addEventListener\('fetch',[\s\S]*?\n\}\);/);
   assert.ok(fetchMatch, 'fetch handler must exist');
   const fetchSrc = fetchMatch[0];
   assert.ok(fetchSrc.includes('caches.open(CACHE_NAME)'),
     'fetch handler should open CACHE_NAME explicitly');
-  assert.ok(fetchSrc.includes('cache.match(event.request)'),
+  assert.ok(fetchSrc.includes('cache.match(event.request'),
     'fetch handler should match inside the opened cache');
+  assert.ok(fetchSrc.includes('ignoreSearch'),
+    'fetch handler should use ignoreSearch for hash-agnostic cache hits');
   assert.ok(!fetchSrc.includes('caches.match('),
     'fetch handler must not use global caches.match (searches all caches)');
 
@@ -190,11 +192,15 @@ test('SW: cache v4, precache paths exist on disk, fetch scoped to CACHE_NAME', a
   const assetsMatch = swSrc.match(/const ASSETS = \[([\s\S]*?)\];/);
   assert.ok(assetsMatch, 'ASSETS array must exist');
   const paths = [...assetsMatch[1].matchAll(/'([^']+)'/g)].map((m) => m[1]);
-  assert.ok(paths.length >= 9, 'ASSETS should list all runtime files');
+  assert.ok(paths.length >= 11, 'ASSETS should list all runtime files including share.js and printsheet.js');
   for (const p of paths) {
     const diskPath = path.join(repoRoot, p);
     assert.ok(fs.existsSync(diskPath), `precached path missing on disk: ${p}`);
   }
   assert.ok(paths.includes('./src/takeaway.js'),
     'takeaway module must be precached for offline use');
+  assert.ok(paths.includes('./src/share.js'),
+    'share module must be precached for offline use');
+  assert.ok(paths.includes('./src/printsheet.js'),
+    'printsheet module must be precached for offline use');
 });

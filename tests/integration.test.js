@@ -496,8 +496,8 @@ test('REGRESSION: app.js setupCanvas recovers from hidden-tab width=0 init and s
   // sw.js must scope cache cleanup strictly to synapsetrace-* caches
   assert.ok(swSrc.includes("startsWith('synapsetrace-')"),
     'sw.js should only delete synapsetrace-* caches');
-  assert.ok(swSrc.includes("synapsetrace-v4"),
-    'sw.js should be bumped to synapsetrace-v4');
+  assert.ok(swSrc.includes("synapsetrace-v5"),
+    'sw.js should be bumped to synapsetrace-v5');
 });
 
 test('REGRESSION P0/P1 UI: HTML entities, no subtitle, mobile tabs, sweep HTML legend, and formatTick precision', async () => {
@@ -541,4 +541,66 @@ test('REGRESSION P0/P1 UI: HTML entities, no subtitle, mobile tabs, sweep HTML l
 
   // P1-6: Show me tour Step 6 highlights STDP export row
   assert.ok(appSrc.includes("#panel-stdp .button-row:last-of-type"));
+});
+
+test('REGRESSION v5 UI: share button, print button, print sheet, and hash wiring', async () => {
+  const fs = await import('node:fs');
+  const path = await import('node:path');
+  const url = await import('node:url');
+  const repoRoot = path.resolve(path.dirname(url.fileURLToPath(import.meta.url)), '..');
+  const html = fs.readFileSync(path.join(repoRoot, 'index.html'), 'utf8');
+  const appSrc = fs.readFileSync(path.join(repoRoot, 'app.js'), 'utf8');
+  const css = fs.readFileSync(path.join(repoRoot, 'styles.css'), 'utf8');
+
+  // Share button exists with correct id and label
+  assert.ok(html.includes('id="share-btn"'), 'index.html needs #share-btn');
+  assert.ok(html.includes('id="share-btn-label"'), 'index.html needs #share-btn-label');
+  assert.ok(html.includes('Copy Share Link'), 'share button should read "Copy Share Link"');
+
+  // Print button exists
+  assert.ok(html.includes('id="print-btn"'), 'index.html needs #print-btn');
+  assert.ok(html.includes('Print Lab Sheet'), 'print button should read "Print Lab Sheet"');
+
+  // Print sheet section exists with all required elements
+  assert.ok(html.includes('id="print-sheet"'), 'index.html needs #print-sheet');
+  assert.ok(html.includes('id="print-sheet-experiment"'), 'index.html needs #print-sheet-experiment');
+  assert.ok(html.includes('id="print-sheet-config"'), 'index.html needs #print-sheet-config');
+  assert.ok(html.includes('id="print-sheet-metrics"'), 'index.html needs #print-sheet-metrics');
+  assert.ok(html.includes('id="print-sheet-outcome"'), 'index.html needs #print-sheet-outcome');
+  assert.ok(html.includes('id="print-sheet-disclaimer"'), 'index.html needs #print-sheet-disclaimer');
+
+  // app.js imports share and printsheet modules
+  assert.ok(appSrc.includes("from './src/share.js'"), 'app.js should import from share.js');
+  assert.ok(appSrc.includes("from './src/printsheet.js'"), 'app.js should import from printsheet.js');
+
+  // app.js wires up the buttons
+  assert.ok(appSrc.includes("$('#share-btn').addEventListener"), 'app.js should wire #share-btn');
+  assert.ok(appSrc.includes("$('#print-btn').addEventListener"), 'app.js should wire #print-btn');
+  assert.ok(appSrc.includes('copyShareLink'), 'app.js should define copyShareLink');
+  assert.ok(appSrc.includes('printLabSheet'), 'app.js should define printLabSheet');
+  assert.ok(appSrc.includes('restoreFromHash'), 'app.js should define restoreFromHash');
+  assert.ok(appSrc.includes('scheduleHashUpdate'), 'app.js should define scheduleHashUpdate');
+
+  // app.js uses encodeSimHash and decodeSimHash
+  assert.ok(appSrc.includes('encodeSimHash'), 'app.js should use encodeSimHash');
+  assert.ok(appSrc.includes('decodeSimHash'), 'app.js should use decodeSimHash');
+  assert.ok(appSrc.includes('buildShareUrl'), 'app.js should use buildShareUrl');
+  assert.ok(appSrc.includes('buildPrintSummary'), 'app.js should use buildPrintSummary');
+
+  // CSS has .copied state
+  assert.ok(css.includes('.copied'), 'styles.css should have .copied state');
+  assert.ok(css.includes('.btn.copied'), 'styles.css should have .btn.copied rule');
+
+  // CSS has @media print
+  assert.ok(css.includes('@media print'), 'styles.css should have @media print block');
+  assert.ok(css.includes('.print-sheet'), 'styles.css should style .print-sheet');
+
+  // CSS has touch target sizes (44px min)
+  assert.ok(css.includes('min-height: 44px'), 'styles.css should have 44px min touch targets');
+
+  // No em/en dashes in any user-facing file
+  const NO_DASHES = /[\u2014\u2013]/;
+  assert.ok(!NO_DASHES.test(html), 'index.html must not contain em/en dashes');
+  assert.ok(!NO_DASHES.test(appSrc), 'app.js must not contain em/en dashes');
+  assert.ok(!NO_DASHES.test(css), 'styles.css must not contain em/en dashes');
 });

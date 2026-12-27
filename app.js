@@ -21,6 +21,11 @@ import {
   toJSON, buildExportPackage, downloadFile,
 } from './src/export.js';
 import { buildTakeaway } from './src/takeaway.js';
+import {
+  encodeSimHash, decodeSimHash, buildShareUrl,
+  SHARE_FIELDS, SHARE_TO_SLIDER, SHARE_TABS, defaultValues,
+} from './src/share.js';
+import { buildPrintSummary } from './src/printsheet.js';
 
 // ---------- State ----------
 const state = {
@@ -80,6 +85,7 @@ function initTabs() {
 
       refreshAllPlots();
       updateTakeaway();
+      scheduleHashUpdate();
     });
   });
 }
@@ -309,6 +315,7 @@ function runHH() {
   plotHH(result);
   updateHHStats(result);
   updateTakeaway();
+  scheduleHashUpdate();
 }
 
 function resetHH() {
@@ -528,6 +535,7 @@ function runAxon() {
   plotAxon(result);
   updateAxonStats(result);
   updateTakeaway();
+  scheduleHashUpdate();
 }
 
 function resetAxon() {
@@ -883,6 +891,7 @@ function runSTDP() {
   plotSTDP(curve, state.stdpResult, pairingDt);
   updateSTDPStats(state.stdpResult, pairingDt);
   updateTakeaway();
+  scheduleHashUpdate();
 }
 
 function resetSTDP() {
@@ -1002,6 +1011,164 @@ function exportSTDPJSON() {
     description: 'Bi & Poo STDP window and pairing protocol weight evolution',
   });
   downloadFile(toJSON(pkg), 'synapsetrace-stdp.json', 'application/json');
+}
+
+// ---------- Shareable Experiment Links ----------
+let shareHashTimer = null;
+let copiedTimer = null;
+
+/**
+ * Collect current slider values for a tab into share-field format.
+ */
+function collectShareValues(tab) {
+  const mapping = SHARE_TO_SLIDER[tab];
+  const values = {};
+  for (const key of Object.keys(mapping)) {
+    const el = document.getElementById(mapping[key]);
+    if (el) values[key] = parseFloat(el.value);
+  }
+  return values;
+}
+
+/**
+ * Apply shared values to the DOM sliders for a tab.
+ */
+function applyShareValues(tab, values) {
+  const mapping = SHARE_TO_SLIDER[tab];
+  for (const key of Object.keys(mapping)) {
+    const el = document.getElementById(mapping[key]);
+    if (el && values[key] !== undefined) {
+      el.value = String(values[key]);
+    }
+  }
+  // Refresh labels and rerun
+  if (tab === 'hh') { updateAllHHLabels(); runHH(); }
+  else if (tab === 'axon') { syncAxonLesionBounds(); updateAllAxonLabels(); runAxon(); invalidateAxonSweep(true); }
+  else if (tab === 'stdp') { updateAllSTDPLabels(); runSTDP(); }
+}
+
+/**
+ * Switch to a tab by name (programmatic).
+ */
+function switchToTab(tab) {
+  const tabBtn = document.querySelector(`.tab[data-tab="${tab}"]`);
+  if (tabBtn) tabBtn.click();
+}
+
+/**
+ * Restore simulation state from the URL hash on load.
+ */
+function restoreFromHash() {
+  const decoded = decodeSimHash(window.location.hash);
+  if (decoded.wasDefaulted && window.location.hash.length <= 1) return; // no hash, skip
+  switchToTab(decoded.tab);
+  applyShareValues(decoded.tab, decoded.values);
+}
+
+/**
+ * Update the URL hash to reflect the current configuration (debounced).
+ */
+function scheduleHashUpdate() {
+  clearTimeout(shareHashTimer);
+  shareHashTimer = setTimeout(() => {
+    const tab = state.activeTab;
+    const values = collectShareValues(tab);
+    const hash = encodeSimHash(tab, values);
+    const newUrl = window.location.pathname + window.location.search + '#' + hash;
+    window.history.replaceState(null, '', newUrl);
+  }, 300);
+}
+
+/**
+ * Copy the shareable link to clipboard with WCAG AA .copied confirmation.
+ */
+function copyShareLink() {
+  const tab = state.activeTab;
+  const values = collectShareValues(tab);
+  const url = buildShareUrl(window.location.href, tab, values);
+
+  const done = () => {
+    const btn = $('#share-btn');
+    const label = $('#share-btn-label');
+    btn.classList.add('copied');
+    label.textContent = 'Copied!';
+    clearTimeout(copiedTimer);
+    copiedTimer = setTimeout(() => {
+      btn.classList.remove('copied');
+      label.textContent = 'Copy Share Link';
+    }, 2000);
+  };
+
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(url).then(done).catch(() => {
+      // Fallback: show the URL in a prompt
+      window.prompt('Copy this link:', url);
+      done();
+    });
+  } else {
+    window.prompt('Copy this link:', url);
+    done();
+  }
+}
+
+// ---------- Print Lab Sheet ----------
+
+/**
+ * Populate the print-only summary sheet from current results.
+ */
+function updatePrintSheet() {
+  const summary = buildPrintSummary(state.activeTab, {
+    hhResult: state.hhResult,
+    axonResult: state.axonResult,
+    stdpResult: state.stdpResult,
+  });
+  if (!summary) return;
+
+  $('#print-sheet-experiment').textContent = summary.experiment;
+  $('#print-sheet-model').textContent = summary.model;
+
+  const configTable = $('#print-sheet-config');
+  configTable.innerHTML = '';
+  for (const row of summary.configuration) {
+    const tr = document.createElement('tr');
+    const tdLabel = document.createElement('td');
+    tdLabel.className = 'print-label';
+    tdLabel.textContent = row.label;
+    const tdValue = document.createElement('td');
+    tdValue.className = 'print-value';
+    tdValue.textContent = row.value;
+    tr.appendChild(tdLabel);
+    tr.appendChild(tdValue);
+    configTable.appendChild(tr);
+  }
+
+  const metricsTable = $('#print-sheet-metrics');
+  metricsTable.innerHTML = '';
+  for (const row of summary.metrics) {
+    const tr = document.createElement('tr');
+    const tdLabel = document.createElement('td');
+    tdLabel.className = 'print-label';
+    tdLabel.textContent = row.label;
+    const tdValue = document.createElement('td');
+    tdValue.className = 'print-value';
+    tdValue.textContent = row.value;
+    tr.appendChild(tdLabel);
+    tr.appendChild(tdValue);
+    metricsTable.appendChild(tr);
+  }
+
+  $('#print-sheet-outcome').textContent = summary.outcome;
+  $('#print-sheet-disclaimer').textContent = summary.disclaimer;
+  $('#print-sheet-disclaimer-long').textContent = summary.disclaimerLong;
+  $('#print-sheet-generated').textContent = summary.generatedBy;
+}
+
+/**
+ * Trigger the browser print dialog after populating the sheet.
+ */
+function printLabSheet() {
+  updatePrintSheet();
+  window.print();
 }
 
 // ---------- Show Me Tour ----------
@@ -1223,6 +1390,11 @@ function init() {
   initAxon();
   initSTDP();
   initDemo();
+  restoreFromHash();
+
+  $('#share-btn').addEventListener('click', copyShareLink);
+  $('#print-btn').addEventListener('click', printLabSheet);
+
   registerSW();
 }
 

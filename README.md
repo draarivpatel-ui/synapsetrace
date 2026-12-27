@@ -62,6 +62,14 @@ Keyboard navigation (arrow keys, Escape) supported. Click "Show me" to start.
 
 A live takeaway banner at the top of the workspace summarizes the active simulation in one plain-English sentence computed directly from the current simulation state (spike count and peak for patch clamp, conduction velocity and safety factor for the axon, weight change for STDP).
 
+### 5. Zero-Backend Shareable Experiment Links (v5)
+
+Encode the active preset and biophysical stimulation parameters into the URL hash (`#sim=...`) with a Copy Share Link button. The link fully reproduces the experiment on any device with no server, database, or tracking. Strictly sanitized on decode: every value is clamped to its slider range, unknown keys and tabs are rejected, and 75+ hostile/malformed hash payloads (script injection, SQL injection, path traversal, null bytes, format strings, prototype pollution, overlong UTF-8, CRLF injection, XXE, and more) are fuzzed to confirm safe fallback to defaults without errors. The button shows a WCAG AA `.copied` confirmation state.
+
+### 6. Ink-Friendly 1-Page Print Lab Summary Sheet (v5)
+
+A Print Lab Sheet button triggers a clean `@media print` layout that summarizes the active axonal/synaptic configuration, safety-factor and propagation metrics, STDP protocol result, and an explicit educational/non-clinical boundary disclaimer. The print sheet is hidden on screen and renders as a single ink-friendly black-on-white page.
+
 ## Technology
 
 - Zero external runtime dependencies (no CDNs, no Google Fonts, no external JS/CSS)
@@ -77,9 +85,9 @@ A live takeaway banner at the top of the workspace summarizes the active simulat
 ```
 synapsetrace/
   index.html          Main application page
-  app.js              UI logic, plotting, Show me tour
-  styles.css          Design system (light/dark themes)
-  sw.js               Service worker for offline PWA
+  app.js              UI logic, plotting, Show me tour, share links, print sheet
+  styles.css          Design system (light/dark themes, print layout)
+  sw.js               Service worker for offline PWA (v5)
   manifest.json       PWA manifest
   .nojekyll           GitHub Pages configuration
   LICENSE             MIT License
@@ -89,6 +97,8 @@ synapsetrace/
     stdp.js           STDP plasticity simulator
     export.js         CSV/JSON export utilities
     takeaway.js       Live takeaway sentence builder
+    share.js          URL hash encode/decode for shareable experiment links
+    printsheet.js     Print lab summary sheet builder
   tests/
     hh.test.js        HH solver unit tests
     axon.test.js      Axon simulator unit tests
@@ -96,8 +106,10 @@ synapsetrace/
     export.test.js    Export module unit tests
     integration.test.js  Cross-module integration and benchmark tests
     takeaway.test.js  Live takeaway banner and PWA cache tests
+    share.test.js     URL hash round-trip and 75+ hostile fuzz tests
+    printsheet.test.js  Print summary builder and disclaimer tests
   scripts/
-    check.js          Syntax, external URL, and .nojekyll verification
+    check.js          Syntax, external URL, dash, Math.random, SW v5 verification
   package.json        npm scripts (test, check)
 ```
 
@@ -124,7 +136,7 @@ npm run check   # Verify syntax, zero external URLs, .nojekyll
 
 ### Test Coverage
 
-- 270 deterministic unit and integration tests across all modules (0 failures)
+- 324 deterministic unit and integration tests across all modules (0 failures)
 - RK4 stability, convergence, and `vtrap` singularity continuity verification
 - Resting potential (~-65 mV) and AP peak (>+25 mV) benchmarks
 - Absolute refractory period measurement
@@ -138,8 +150,26 @@ npm run check   # Verify syntax, zero external URLs, .nojekyll
 - Bi & Poo window parameter validation
 - Canvas DPR idempotency (no height explosion on Retina displays)
 - CSV/JSON export round-trip tests (including live pairing-protocol STDP CSV export)
-- Live takeaway sentence computed from simulation state for all three tabs, Show me CTA rename, and service worker v4 cache contract (precache paths verified on disk)
+- Live takeaway sentence computed from simulation state for all three tabs, Show me CTA rename, and service worker v5 cache contract (precache paths verified on disk, `ignoreSearch`, prefix-scoped cleanup)
+- URL hash encode/decode round-trip for all three tabs with default and custom values
+- 75+ hostile/malformed hash fuzz inputs (script/SQL/LDAP/XPath/command injection, path traversal, null bytes, format strings, prototype pollution, overlong UTF-8, CRLF injection, XXE, numeric edge cases, structural attacks) all falling back safely
+- Print summary builder structure, configuration/metrics content, disclaimer presence, and no-dash verification for all three experiment types
 - Cross-module determinism verification
+
+### Browser Verification (v5)
+
+Real headless Chromium CDP verification across 4 matrix combinations (390x844 and 1280x800, light and dark themes):
+
+- 0 console errors, 0 page errors in all 4 combinations
+- 0px horizontal overflow down to 390px (and 320px by CSS inspection)
+- 17/17 touch targets >= 44x44px at 390px viewport
+- 13/13 text contrast checks pass WCAG AA (>= 4.5:1) in both light and dark modes
+- Lowest light-mode contrast: 4.76:1 (stat label, footer, section title)
+- Lowest dark-mode contrast: 5.71:1 (stat label, footer, section title)
+- Active `synapsetrace-v5` service worker with prefix-scoped cache cleanup and `ignoreSearch`
+- Standalone `<h1>` with no eyebrow above and no tagline below
+- Share button and Print button present and visible in all combinations
+- Print sheet hidden on screen, visible only in `@media print`
 
 ## Scientific References
 
