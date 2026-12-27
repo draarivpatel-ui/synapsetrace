@@ -108,6 +108,7 @@ synapsetrace/
     takeaway.test.js  Live takeaway banner and PWA cache tests
     share.test.js     URL hash round-trip and 75+ hostile fuzz tests
     printsheet.test.js  Print summary builder and disclaimer tests
+    accessibility.test.js  WCAG contrast, touch target, and disclaimer regression tests
   scripts/
     check.js          Syntax, external URL, dash, Math.random, SW v5 verification
   package.json        npm scripts (test, check)
@@ -136,7 +137,7 @@ npm run check   # Verify syntax, zero external URLs, .nojekyll
 
 ### Test Coverage
 
-- 324 deterministic unit and integration tests across all modules (0 failures)
+- 331 deterministic unit and integration tests across all modules (0 failures)
 - RK4 stability, convergence, and `vtrap` singularity continuity verification
 - Resting potential (~-65 mV) and AP peak (>+25 mV) benchmarks
 - Absolute refractory period measurement
@@ -154,21 +155,36 @@ npm run check   # Verify syntax, zero external URLs, .nojekyll
 - URL hash encode/decode round-trip for all three tabs with default and custom values
 - 75+ hostile/malformed hash fuzz inputs (script/SQL/LDAP/XPath/command injection, path traversal, null bytes, format strings, prototype pollution, overlong UTF-8, CRLF injection, XXE, numeric edge cases, structural attacks) all falling back safely
 - Print summary builder structure, configuration/metrics content, disclaimer presence, and no-dash verification for all three experiment types
+- Accessibility regression: footer educational disclaimer, `--border-strong` >= 3.0:1 in both themes (WCAG 1.4.11), range input 44px touch targets with 6px visual track, `.header-right` flex-wrap, button label spans for mobile collapse
 - Cross-module determinism verification
 
-### Browser Verification (v5)
+### Browser Verification (v5, 6-config matrix)
 
-Real headless Chromium CDP verification across 4 matrix combinations (390x844 and 1280x800, light and dark themes):
+Real headless Chromium CDP verification across 6 matrix combinations (320x640, 390x844, 1280x800, each in light and dark themes):
 
-- 0 console errors, 0 page errors in all 4 combinations
-- 0px horizontal overflow down to 390px (and 320px by CSS inspection)
-- 17/17 touch targets >= 44x44px at 390px viewport
-- 13/13 text contrast checks pass WCAG AA (>= 4.5:1) in both light and dark modes
-- Lowest light-mode contrast: 4.76:1 (stat label, footer, section title)
-- Lowest dark-mode contrast: 5.71:1 (stat label, footer, section title)
+| Config | Overflow | scrollWidth | Border min | Text min | Range heights | Errors |
+|--------|----------|-------------|------------|----------|---------------|--------|
+| 320x640 light | 0px | 320 | 4.34:1 | 4.76:1 | 44,44,44,44,44,44 | 0 |
+| 320x640 dark | 0px | 320 | 4.04:1 | 5.71:1 | 44,44,44,44,44,44 | 0 |
+| 390x844 light | 0px | 390 | 4.34:1 | 4.76:1 | 44,44,44,44,44,44 | 0 |
+| 390x844 dark | 0px | 390 | 4.04:1 | 5.71:1 | 44,44,44,44,44,44 | 0 |
+| 1280x800 light | 0px | 1280 | 4.34:1 | 4.76:1 | n/a (desktop) | 0 |
+| 1280x800 dark | 0px | 1280 | 4.04:1 | 5.71:1 | n/a (desktop) | 0 |
+
+- 0 console errors, 0 page errors, 0 external requests in all 6 combinations
+- 0px horizontal overflow at 320px, 390px, and 1280px (verified live via CDP, not CSS inspection)
+- 17/17 interactive controls >= 44x44px at 320px and 390px viewports (all buttons, tabs, and range inputs)
+- All 6 range inputs measure exactly 44px tall on mobile (44px hit area with 6px visual track via pseudo-elements)
+- `--border-strong` WCAG 1.4.11 contrast (target >= 3.0:1):
+  - Light `#64748b`: 4.76:1 vs `#ffffff` (elevated), 4.55:1 vs `#f8fafc` (bg), 4.34:1 vs `#f1f5f9` (subtle)
+  - Dark `#94a3b8`: 5.71:1 vs `#1e293b` (elevated), 6.96:1 vs `#0f172a` (bg), 4.04:1 vs `#334155` (subtle)
+- All text passes WCAG AA (>= 4.5:1 normal, >= 3.0:1 large) in both themes
+  - Lowest light-mode text contrast: 4.76:1
+  - Lowest dark-mode text contrast: 5.71:1
+- Footer displays "Educational simulation only. Not for clinical or diagnostic use."
 - Active `synapsetrace-v5` service worker with prefix-scoped cache cleanup and `ignoreSearch`
 - Standalone `<h1>` with no eyebrow above and no tagline below
-- Share button and Print button present and visible in all combinations
+- Share button, Print button, and Show me button present and visible in all combinations
 - Print sheet hidden on screen, visible only in `@media print`
 
 ## Scientific References
