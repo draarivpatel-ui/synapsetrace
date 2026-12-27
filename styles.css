@@ -631,6 +631,241 @@ input[type="range"]::-moz-range-thumb {
   .footer { padding: 12px; font-size: 0.6875rem; }
 }
 
+/* ---------- Myelination Trade-Off Lab ---------- */
+.myelination-lab-card { overflow: hidden; }
+
+.myelination-lab-desc {
+  font-size: 0.8125rem;
+  color: var(--text-secondary);
+  margin-bottom: 16px;
+  line-height: 1.5;
+}
+
+.myelination-disclaimer {
+  font-size: 0.6875rem;
+  color: var(--text-muted);
+  margin-top: 12px;
+  font-style: italic;
+}
+
+/* Preset buttons: >= 44px touch targets, WCAG AA contrast */
+.myelination-presets {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 16px;
+}
+
+.myelination-preset-btn {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 8px 14px;
+  border-radius: var(--radius-sm);
+  border: 2px solid var(--border-strong);
+  background: var(--bg-subtle);
+  color: var(--text);
+  font-family: var(--font);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.15s;
+  line-height: 1.3;
+}
+
+.myelination-preset-btn:hover {
+  background: var(--border);
+  border-color: var(--accent);
+}
+
+.myelination-preset-btn.active {
+  background: var(--accent);
+  color: #ffffff;
+  border-color: var(--accent);
+}
+
+[data-theme="dark"] .myelination-preset-btn.active {
+  color: #0f172a;
+}
+
+.myelination-preset-loss {
+  font-size: 0.9375rem;
+  font-weight: 700;
+  font-family: var(--font-mono);
+}
+
+.myelination-preset-outcome {
+  font-size: 0.6875rem;
+  font-weight: 500;
+  opacity: 0.85;
+}
+
+/* SVG chart */
+.myelination-chart-svg {
+  width: 100%;
+  height: auto;
+  display: block;
+  border-radius: var(--radius-sm);
+}
+
+.myelination-grid-line {
+  stroke: var(--plot-grid);
+  stroke-width: 1;
+}
+
+.myelination-axis-line {
+  stroke: var(--plot-axis);
+  stroke-width: 1.5;
+}
+
+.myelination-axis-label {
+  fill: var(--text-muted);
+  font-size: 11px;
+  font-family: var(--font);
+}
+
+.myelination-axis-title {
+  fill: var(--text-secondary);
+  font-size: 12px;
+  font-weight: 600;
+  font-family: var(--font);
+}
+
+.myelination-cv-curve {
+  stroke: var(--plot-v);
+  stroke-width: 2.5;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+.myelination-dot {
+  stroke: var(--bg-elevated);
+  stroke-width: 2;
+}
+
+.myelination-dot-healthy { fill: var(--success); }
+.myelination-dot-slowed { fill: var(--warning); }
+.myelination-dot-block { fill: var(--danger); }
+
+.myelination-dot-selected {
+  stroke: var(--accent);
+  stroke-width: 3;
+}
+
+.myelination-point-label {
+  fill: var(--text-secondary);
+  font-size: 11px;
+  font-weight: 600;
+  font-family: var(--font-mono);
+}
+
+.myelination-threshold-line {
+  stroke: var(--danger);
+  stroke-width: 1.5;
+  stroke-dasharray: 6 4;
+}
+
+.myelination-threshold-label {
+  fill: var(--danger);
+  font-size: 11px;
+  font-weight: 700;
+  font-family: var(--font);
+}
+
+/* Scrubber: 44px+ hit area, keyboard accessible */
+.myelination-scrubber {
+  cursor: pointer;
+  outline: none;
+}
+
+.myelination-scrubber:focus-visible .myelination-scrubber-thumb {
+  stroke: var(--accent);
+  stroke-width: 3;
+}
+
+.myelination-scrubber-track {
+  stroke: var(--border-strong);
+  stroke-width: 4;
+  stroke-linecap: round;
+}
+
+.myelination-scrubber-hitarea {
+  fill: transparent;
+  cursor: pointer;
+}
+
+.myelination-scrubber-thumb {
+  fill: var(--accent);
+  stroke: var(--bg-elevated);
+  stroke-width: 2;
+  pointer-events: none;
+}
+
+/* Status readout */
+.myelination-status {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-top: 12px;
+  padding: 12px 16px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-subtle);
+  border: 1px solid var(--border);
+  font-size: 0.8125rem;
+  line-height: 1.5;
+}
+
+.myelination-status-badge {
+  display: inline-block;
+  padding: 4px 12px;
+  border-radius: 999px;
+  font-size: 0.6875rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  white-space: nowrap;
+}
+
+.myelination-status-healthy {
+  background: var(--success);
+  color: #ffffff;
+}
+
+[data-theme="dark"] .myelination-status-healthy { color: #0f172a; }
+
+.myelination-status-slowed {
+  background: var(--warning);
+  color: #ffffff;
+}
+
+[data-theme="dark"] .myelination-status-slowed { color: #0f172a; }
+
+.myelination-status-block {
+  background: var(--danger);
+  color: #ffffff;
+}
+
+[data-theme="dark"] .myelination-status-block { color: #0f172a; }
+
+.myelination-status-detail {
+  color: var(--text-secondary);
+  font-weight: 500;
+}
+
+/* Responsive: stack presets on narrow screens */
+@media (max-width: 390px) {
+  .myelination-presets { gap: 6px; }
+  .myelination-preset-btn { padding: 6px 10px; font-size: 0.75rem; flex: 1 1 auto; }
+  .myelination-preset-loss { font-size: 0.8125rem; }
+  .myelination-preset-outcome { font-size: 0.625rem; }
+  .myelination-status { padding: 10px 12px; gap: 8px; }
+}
+
 /* ---------- Print Lab Sheet (hidden on screen) ---------- */
 .print-sheet { display: none; }
 
@@ -778,5 +1013,48 @@ input[type="range"]::-moz-range-thumb {
     font-size: 8pt;
     color: #666;
     margin: 0;
+  }
+
+  /* Myelination lab print summary table */
+  .print-sheet-myelin {
+    margin-bottom: 12pt;
+  }
+
+  .print-sheet-myelin-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 9pt;
+    margin-top: 4pt;
+  }
+
+  .print-sheet-myelin-table th {
+    text-align: left;
+    font-size: 8pt;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: #000;
+    border-bottom: 1.5pt solid #000;
+    padding: 3pt 6pt 3pt 0;
+  }
+
+  .print-sheet-myelin-table td {
+    padding: 3pt 6pt 3pt 0;
+    border-bottom: 1px solid #ddd;
+    color: #000;
+    vertical-align: top;
+  }
+
+  .print-sheet-myelin-table .myelin-block-row td {
+    color: #000;
+    font-weight: 700;
+    background: #f0f0f0;
+  }
+
+  .print-sheet-myelin-note {
+    font-size: 8pt;
+    color: #333;
+    font-style: italic;
+    margin-top: 4pt;
   }
 }

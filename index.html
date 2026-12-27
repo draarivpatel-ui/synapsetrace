@@ -278,6 +278,18 @@
               <canvas id="axon-plot-sweep" class="plot-canvas" height="240"></canvas>
             </div>
 
+            <!-- Interactive Myelination & Demyelination Conduction Velocity Trade-Off Lab -->
+            <div class="plot-card myelination-lab-card">
+              <div class="plot-header">
+                <h3>Myelination Trade-Off Lab: Healthy Saltatory vs Progressive Demyelination</h3>
+              </div>
+              <p class="myelination-lab-desc">Click a preset or use the scrubber (arrow keys) to snap the live axon simulation to any demyelination level. All values computed in real time from the multi-compartment Hodgkin-Huxley cable engine.</p>
+              <div id="myelination-presets-container"></div>
+              <div id="myelination-chart-container"></div>
+              <div id="myelination-status-container"></div>
+              <p class="myelination-disclaimer">Educational simulation only. Not for clinical or diagnostic use.</p>
+            </div>
+
             <div class="stats-row" id="axon-stats">
               <div class="stat-card">
                 <span class="stat-label">Conduction Velocity</span>
@@ -421,6 +433,11 @@
         </div>
       </div>
       <div class="print-sheet-outcome" id="print-sheet-outcome"></div>
+      <div class="print-sheet-myelin" id="print-sheet-myelin" hidden>
+        <h2 class="print-sheet-heading">Myelination Trade-Off Lab Sweep</h2>
+        <table class="print-sheet-myelin-table" id="print-sheet-myelin-table"></table>
+        <p class="print-sheet-myelin-note" id="print-sheet-myelin-note"></p>
+      </div>
       <footer class="print-sheet-footer">
         <p class="print-sheet-disclaimer" id="print-sheet-disclaimer"></p>
         <p class="print-sheet-disclaimer-long" id="print-sheet-disclaimer-long"></p>

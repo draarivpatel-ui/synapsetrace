@@ -8,6 +8,7 @@
 
 import { detectPeaks, measureRestingPotential } from './hh.js';
 import { computeSafetyFactor } from './axon.js';
+import { buildMyelinationSummary } from './myelination.js';
 
 const MU = '\u03BC';
 const DEG = '\u00B0';
@@ -128,7 +129,7 @@ export function buildSTDPPrintSummary(result) {
  * Build the complete print summary for the active tab.
  *
  * @param {string} tab  One of 'hh', 'axon', 'stdp'
- * @param {object} results  Map with hhResult, axonResult, stdpResult
+ * @param {object} results  Map with hhResult, axonResult, stdpResult, myelinationSweep
  * @returns {object|null} Print summary or null if no result for the tab
  */
 export function buildPrintSummary(tab, results = {}) {
@@ -140,10 +141,18 @@ export function buildPrintSummary(tab, results = {}) {
     default: return null;
   }
   if (!summary) return null;
+
+  // Attach myelination lab sweep data when available (axon tab)
+  let myelination = null;
+  if (tab === 'axon' && Array.isArray(results.myelinationSweep) && results.myelinationSweep.length > 0) {
+    myelination = buildMyelinationSummary(results.myelinationSweep, results.myelinationSelectedIndex || 0);
+  }
+
   return {
     ...summary,
+    myelination,
     disclaimer: DISCLAIMER,
     disclaimerLong: DISCLAIMER_LONG,
-    generatedBy: 'SynapseTrace v5 (NeuroQuest)',
+    generatedBy: 'SynapseTrace v6 (NeuroQuest)',
   };
 }

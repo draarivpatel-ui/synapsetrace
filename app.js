@@ -26,6 +26,14 @@ import {
   SHARE_FIELDS, SHARE_TO_SLIDER, SHARE_TABS, defaultValues,
 } from './src/share.js';
 import { buildPrintSummary } from './src/printsheet.js';
+import {
+  runMyelinationSweep, buildMyelinationSummary,
+  MYELIN_PRESETS, MYELINATION_LAB_DEFAULTS,
+} from './src/myelination.js';
+import {
+  buildChartModel, buildMyelinationChartSVG,
+  buildPresetButtons, buildStatusReadout,
+} from './src/myelination-svg.js';
 
 // ---------- State ----------
 const state = {
@@ -38,6 +46,8 @@ const state = {
   stdpCurveData: null,
   demoStep: 0,
   demoActive: false,
+  myelinationSweep: null,
+  myelinationSelectedIndex: 0,
 };
 
 // ---------- DOM Helpers ----------
@@ -462,9 +472,13 @@ function syncAxonLesionBounds() {
 
 function invalidateAxonSweep(rerunIfVisible = true) {
   state.axonSweepData = null;
+  state.myelinationSweep = null;
   clearTimeout(sweepTimer);
   if (rerunIfVisible && state.activeTab === 'axon') {
-    sweepTimer = setTimeout(runAxonSweep, 80);
+    sweepTimer = setTimeout(() => {
+      runAxonSweep();
+      runMyelinationLab();
+    }, 80);
   }
 }
 
@@ -496,6 +510,7 @@ function initAxon() {
   syncAxonLesionBounds();
   updateAllAxonLabels();
   runAxon();
+  initMyelinationLab();
 }
 
 function updateAxonLabel(id) {
@@ -818,6 +833,97 @@ function plotAxonSweep(results) {
   ctx.fillText('SF=1.0', rightX - 4, sf1Y - 4);
 }
 
+// ---------- Myelination Trade-Off Lab ----------
+
+/**
+ * Run the myelination sweep and render the interactive lab.
+ * Computes live from the axon engine across all preset demyelination levels.
+ */
+function runMyelinationLab() {
+  const baseParams = getAxonParams();
+  state.myelinationSweep = runMyelinationSweep({
+    numNodes: baseParams.numNodes,
+    internodeLength: baseParams.internodeLength,
+    axonDiameter: baseParams.axonDiameter,
+    demyelinationStart: baseParams.demyelinationStart >= 0 ? baseParams.demyelinationStart : 2,
+    demyelinationExtent: baseParams.demyelinationExtent > 0 ? baseParams.demyelinationExtent : 3,
+  });
+  // Clamp selected index to valid range
+  if (state.myelinationSelectedIndex >= state.myelinationSweep.length) {
+    state.myelinationSelectedIndex = 0;
+  }
+  renderMyelinationLab();
+}
+
+/**
+ * Render the myelination lab: preset buttons, SVG chart, status readout.
+ * All DOM construction via createElement/createElementNS + textContent.
+ */
+function renderMyelinationLab() {
+  if (!state.myelinationSweep) return;
+
+  const sweep = state.myelinationSweep;
+  const selectedIndex = state.myelinationSelectedIndex;
+
+  // ----- Preset buttons -----
+  const presetsContainer = $('#myelination-presets-container');
+  if (presetsContainer) {
+    presetsContainer.innerHTML = '';
+    const buttons = buildPresetButtons(sweep, selectedIndex, {
+      onSelect: (index) => selectMyelinationPreset(index),
+    });
+    presetsContainer.appendChild(buttons);
+  }
+
+  // ----- SVG chart -----
+  const chartContainer = $('#myelination-chart-container');
+  if (chartContainer) {
+    chartContainer.innerHTML = '';
+    const model = buildChartModel(sweep, selectedIndex);
+    const svg = buildMyelinationChartSVG(model, {
+      onSelect: (index) => selectMyelinationPreset(index),
+    });
+    chartContainer.appendChild(svg);
+  }
+
+  // ----- Status readout -----
+  const statusContainer = $('#myelination-status-container');
+  if (statusContainer) {
+    statusContainer.innerHTML = '';
+    const model = buildChartModel(sweep, selectedIndex);
+    const point = model.points[selectedIndex];
+    const readout = buildStatusReadout(point);
+    statusContainer.appendChild(readout);
+  }
+}
+
+/**
+ * Handle preset selection: snap the live axon simulation to the chosen level.
+ */
+function selectMyelinationPreset(index) {
+  if (!state.myelinationSweep) return;
+  if (index < 0 || index >= state.myelinationSweep.length) return;
+
+  state.myelinationSelectedIndex = index;
+  const selected = state.myelinationSweep[index];
+
+  // Snap the main axon sliders to match this preset
+  $('#axon-myelin').value = String(Math.round(selected.integrity * 100));
+  updateAxonLabel('axon-myelin');
+  runAxon();
+
+  // Re-render the lab to update selection highlight
+  renderMyelinationLab();
+  scheduleHashUpdate();
+}
+
+/**
+ * Initialize the myelination lab.
+ */
+function initMyelinationLab() {
+  runMyelinationLab();
+}
+
 // ---------- STDP Tab ----------
 function initSTDP() {
   const sliders = ['stdp-aplus', 'stdp-aminus', 'stdp-tauplus', 'stdp-tauminus', 'stdp-dt', 'stdp-pairings'];
@@ -1121,6 +1227,8 @@ function updatePrintSheet() {
     hhResult: state.hhResult,
     axonResult: state.axonResult,
     stdpResult: state.stdpResult,
+    myelinationSweep: state.myelinationSweep,
+    myelinationSelectedIndex: state.myelinationSelectedIndex,
   });
   if (!summary) return;
 
@@ -1161,6 +1269,56 @@ function updatePrintSheet() {
   $('#print-sheet-disclaimer').textContent = summary.disclaimer;
   $('#print-sheet-disclaimer-long').textContent = summary.disclaimerLong;
   $('#print-sheet-generated').textContent = summary.generatedBy;
+
+  // ----- Myelination lab sweep table (axon tab only) -----
+  const myelinSection = $('#print-sheet-myelin');
+  const myelinTable = $('#print-sheet-myelin-table');
+  const myelinNote = $('#print-sheet-myelin-note');
+
+  if (summary.myelination && myelinSection && myelinTable) {
+    myelinSection.hidden = false;
+    myelinTable.innerHTML = '';
+
+    // Header row
+    const thead = document.createElement('thead');
+    const headerRow = document.createElement('tr');
+    for (const h of ['Myelin Loss', 'Integrity', 'CV', 'Nodes', 'SF', 'Outcome']) {
+      const th = document.createElement('th');
+      th.textContent = h;
+      headerRow.appendChild(th);
+    }
+    thead.appendChild(headerRow);
+    myelinTable.appendChild(thead);
+
+    // Data rows
+    const tbody = document.createElement('tbody');
+    for (const row of summary.myelination.sweepRows) {
+      const tr = document.createElement('tr');
+      if (row.outcome === 'block') tr.className = 'myelin-block-row';
+
+      const cells = [
+        row.lossPct + '%',
+        row.integrityPct + '%',
+        row.cv,
+        row.activated,
+        row.safetyFactor,
+        row.outcome === 'block' ? 'Block' : row.outcome === 'slowed' ? 'Slowed' : 'Saltatory',
+      ];
+      for (const cellText of cells) {
+        const td = document.createElement('td');
+        td.textContent = cellText;
+        tr.appendChild(td);
+      }
+      tbody.appendChild(tr);
+    }
+    myelinTable.appendChild(tbody);
+
+    if (myelinNote) {
+      myelinNote.textContent = summary.myelination.outcome;
+    }
+  } else if (myelinSection) {
+    myelinSection.hidden = true;
+  }
 }
 
 /**
@@ -1360,6 +1518,11 @@ function refreshAllPlots() {
     } else {
       runAxonSweep();
     }
+    if (state.myelinationSweep) {
+      renderMyelinationLab();
+    } else {
+      runMyelinationLab();
+    }
   }
   if (state.activeTab === 'stdp' && state.stdpResult && state.stdpCurveData) {
     plotSTDP(state.stdpCurveData, state.stdpResult, state.stdpResult.pairingDt);
@@ -1394,6 +1557,9 @@ function init() {
 
   $('#share-btn').addEventListener('click', copyShareLink);
   $('#print-btn').addEventListener('click', printLabSheet);
+
+  // Native Cmd+P / browser print: populate the sheet before printing
+  window.addEventListener('beforeprint', updatePrintSheet);
 
   registerSW();
 }
