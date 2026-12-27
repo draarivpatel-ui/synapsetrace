@@ -42,6 +42,12 @@ import {
   stdpWindowToCSV, nearestSweepIndex, classifyDT,
   STDP_WINDOW_PRESETS, STDP_PAIRING_COUNTS,
 } from './src/stdp-window.js';
+import {
+  COMPARATOR_PRESETS, runComparator, buildComparatorChartModel,
+  buildComparatorChartSVG, buildComparatorPresetButtons,
+  buildComparatorStatusReadout, buildComparatorSummary,
+  comparatorToCSV,
+} from './src/comparator.js';
 
 // ---------- State ----------
 const state = {
@@ -59,6 +65,8 @@ const state = {
   stdpWindowSweep: null,
   stdpWindowSelectedDt: 10,
   stdpWindowPairingCount: 10,
+  comparatorResult: null,
+  comparatorPresetId: 'ttx',
 };
 
 // ---------- DOM Helpers ----------
@@ -294,6 +302,7 @@ function initHH() {
 
   updateAllHHLabels();
   runHH();
+  initComparatorLab();
 }
 
 function updateHHLabel(id) {
@@ -1272,6 +1281,77 @@ function initSTDPWindowExplorer() {
   runSTDPWindowExplorer();
 }
 
+// ---------- Pharmacology & Channelopathy Patch-Clamp Comparator (v8) ----------
+
+/**
+ * Run the baseline-vs-perturbed comparison for the selected preset and
+ * render the interactive comparator. Every value is computed live from
+ * the src/hh.js RK4 solver via src/comparator.js.
+ */
+function runComparatorLab() {
+  state.comparatorResult = runComparator(state.comparatorPresetId);
+  renderComparatorLab();
+}
+
+/**
+ * Render the comparator: preset buttons, SVG trace overlay, status
+ * readout. All DOM construction via createElement/createElementNS +
+ * textContent (replaceChildren clears without HTML parsing).
+ */
+function renderComparatorLab() {
+  const comparison = state.comparatorResult;
+  if (!comparison) return;
+
+  // ----- Preset buttons -----
+  const presetsContainer = $('#comparator-presets-container');
+  if (presetsContainer) {
+    presetsContainer.replaceChildren(buildComparatorPresetButtons(state.comparatorPresetId, {
+      onSelect: (presetId) => selectComparatorPreset(presetId),
+    }));
+  }
+
+  // ----- SVG trace overlay -----
+  const chartContainer = $('#comparator-chart-container');
+  if (chartContainer) {
+    const model = buildComparatorChartModel(comparison);
+    chartContainer.replaceChildren(buildComparatorChartSVG(model));
+  }
+
+  // ----- Status readout -----
+  const statusContainer = $('#comparator-status-container');
+  if (statusContainer) {
+    statusContainer.replaceChildren(buildComparatorStatusReadout(comparison));
+  }
+}
+
+/**
+ * Handle preset selection from the comparator button row.
+ */
+function selectComparatorPreset(presetId) {
+  state.comparatorPresetId = presetId;
+  runComparatorLab();
+}
+
+/**
+ * Export the current comparison as OWASP-safe CSV.
+ */
+function exportComparatorCSV() {
+  if (!state.comparatorResult) return;
+  const csv = comparatorToCSV(state.comparatorResult);
+  downloadFile(csv, 'synapsetrace-comparator.csv', 'text/csv');
+}
+
+/**
+ * Initialize the comparator lab.
+ */
+function initComparatorLab() {
+  const exportBtn = $('#comparator-export-csv');
+  if (exportBtn) {
+    exportBtn.addEventListener('click', exportComparatorCSV);
+  }
+  runComparatorLab();
+}
+
 // ---------- Shareable Experiment Links ----------
 let shareHashTimer = null;
 let copiedTimer = null;
@@ -1386,6 +1466,12 @@ function updatePrintSheet() {
     stdpWindowData = buildSTDPWindowSummary(state.stdpWindowSweep, actualDt, pairingResults);
   }
 
+  // Compute comparator data for print sheet (hh tab only)
+  let comparatorData = null;
+  if (state.activeTab === 'hh' && state.comparatorResult) {
+    comparatorData = buildComparatorSummary(state.comparatorResult);
+  }
+
   const summary = buildPrintSummary(state.activeTab, {
     hhResult: state.hhResult,
     axonResult: state.axonResult,
@@ -1393,6 +1479,7 @@ function updatePrintSheet() {
     myelinationSweep: state.myelinationSweep,
     myelinationSelectedIndex: state.myelinationSelectedIndex,
     stdpWindow: stdpWindowData,
+    comparator: comparatorData,
   });
   if (!summary) return;
 
@@ -1530,6 +1617,48 @@ function updatePrintSheet() {
     }
   } else if (stdpWindowSection) {
     stdpWindowSection.hidden = true;
+  }
+
+  // ----- Comparator print section (hh tab only) -----
+  const comparatorSection = $('#print-sheet-comparator');
+  const comparatorTable = $('#print-sheet-comparator-table');
+  const comparatorNote = $('#print-sheet-comparator-note');
+
+  if (summary.comparator && comparatorSection && comparatorTable) {
+    comparatorSection.hidden = false;
+    comparatorTable.replaceChildren();
+
+    // Header row
+    const thead = document.createElement('thead');
+    const headerRow = document.createElement('tr');
+    for (const h of ['Metric', 'Baseline', 'Perturbed', 'Delta']) {
+      const th = document.createElement('th');
+      th.textContent = h;
+      headerRow.appendChild(th);
+    }
+    thead.appendChild(headerRow);
+    comparatorTable.appendChild(thead);
+
+    // Data rows
+    const tbody = document.createElement('tbody');
+    for (const row of summary.comparator.rows) {
+      const tr = document.createElement('tr');
+      const cells = [row.metric, row.baseline, row.perturbed, row.delta];
+      for (const cellText of cells) {
+        const td = document.createElement('td');
+        td.textContent = cellText;
+        tr.appendChild(td);
+      }
+      tbody.appendChild(tr);
+    }
+    comparatorTable.appendChild(tbody);
+
+    if (comparatorNote) {
+      comparatorNote.textContent =
+        summary.comparator.presetLabel + ': ' + summary.comparator.outcome;
+    }
+  } else if (comparatorSection) {
+    comparatorSection.hidden = true;
   }
 }
 

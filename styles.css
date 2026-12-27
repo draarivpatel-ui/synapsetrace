@@ -1163,6 +1163,226 @@ input[type="range"]::-moz-range-thumb {
   .stdp-window-status { padding: 10px 12px; gap: 8px; }
 }
 
+/* ---------- Pharmacology & Channelopathy Patch-Clamp Comparator (v8) ---------- */
+.comparator-lab-card { overflow: hidden; }
+
+.comparator-lab-desc {
+  font-size: 0.8125rem;
+  color: var(--text-secondary);
+  margin-bottom: 16px;
+  line-height: 1.5;
+}
+
+.comparator-disclaimer {
+  font-size: 0.6875rem;
+  color: var(--text-muted);
+  margin-top: 12px;
+  font-style: italic;
+}
+
+/* Preset buttons: >= 44px touch targets, WCAG AA contrast */
+.comparator-presets {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 16px;
+}
+
+.comparator-preset-btn {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 8px 14px;
+  border-radius: var(--radius-sm);
+  border: 2px solid var(--border-strong);
+  background: var(--bg-subtle);
+  color: var(--text);
+  font-family: var(--font);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.15s;
+  line-height: 1.3;
+}
+
+.comparator-preset-btn:hover {
+  background: var(--border);
+  border-color: var(--accent);
+}
+
+.comparator-preset-btn.active {
+  background: var(--accent);
+  color: #ffffff;
+  border-color: var(--accent);
+}
+
+[data-theme="dark"] .comparator-preset-btn.active {
+  color: #0f172a;
+}
+
+.comparator-preset-short {
+  font-size: 0.9375rem;
+  font-weight: 700;
+  font-family: var(--font-mono);
+}
+
+.comparator-preset-tag {
+  font-size: 0.6875rem;
+  font-weight: 500;
+  opacity: 0.85;
+}
+
+/* SVG trace overlay */
+.comparator-chart-svg {
+  width: 100%;
+  height: auto;
+  display: block;
+  border-radius: var(--radius-sm);
+}
+
+.comparator-grid-line {
+  stroke: var(--plot-grid);
+  stroke-width: 1;
+}
+
+.comparator-axis-line {
+  stroke: var(--plot-axis);
+  stroke-width: 1.5;
+}
+
+.comparator-zero-line {
+  stroke: var(--plot-axis);
+  stroke-width: 1;
+  stroke-dasharray: 4 4;
+}
+
+.comparator-pulse-line {
+  stroke: var(--plot-axis);
+  stroke-width: 1;
+  stroke-dasharray: 2 4;
+  opacity: 0.7;
+}
+
+.comparator-axis-label {
+  fill: var(--text-muted);
+  font-size: 11px;
+  font-family: var(--font);
+}
+
+.comparator-axis-title {
+  fill: var(--text-secondary);
+  font-size: 12px;
+  font-weight: 600;
+  font-family: var(--font);
+}
+
+.comparator-trace-baseline {
+  stroke: var(--plot-v);
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+.comparator-trace-perturbed {
+  stroke: var(--plot-ltd);
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+/* Status readout */
+.comparator-status {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 12px;
+  padding: 12px 16px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-subtle);
+  border: 1px solid var(--border);
+  font-size: 0.8125rem;
+  line-height: 1.5;
+}
+
+.comparator-status-badge {
+  display: inline-block;
+  align-self: flex-start;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: var(--accent-subtle);
+  color: var(--accent);
+  font-size: 0.6875rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  white-space: nowrap;
+}
+
+.comparator-metrics-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.8125rem;
+}
+
+.comparator-metrics-table th,
+.comparator-metrics-table td {
+  padding: 4px 8px 4px 0;
+  border-bottom: 1px solid var(--border);
+  text-align: right;
+  vertical-align: top;
+}
+
+.comparator-metrics-table thead th {
+  font-size: 0.6875rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--text-muted);
+  border-bottom: 1.5px solid var(--border-strong);
+}
+
+.comparator-metrics-table tbody th {
+  text-align: left;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.comparator-metrics-table td {
+  font-family: var(--font-mono);
+  color: var(--text);
+}
+
+.comparator-status-detail {
+  color: var(--text-secondary);
+  font-weight: 500;
+  margin: 0;
+}
+
+/* Responsive: stack presets on narrow screens */
+@media (max-width: 390px) {
+  .comparator-presets { gap: 6px; }
+  .comparator-preset-btn { padding: 6px 10px; font-size: 0.75rem; flex: 1 1 auto; }
+  .comparator-preset-short { font-size: 0.8125rem; }
+  .comparator-preset-tag { font-size: 0.625rem; }
+  .comparator-status { padding: 10px 12px; }
+  .comparator-metrics-table { font-size: 0.75rem; }
+}
+
+/* Honor reduced-motion preferences for all comparator interactions */
+@media (prefers-reduced-motion: reduce) {
+  .comparator-preset-btn {
+    transition: none;
+  }
+  .comparator-chart-svg * {
+    transition: none !important;
+    animation: none !important;
+  }
+}
+
 /* ---------- Print Lab Sheet (hidden on screen) ---------- */
 .print-sheet { display: none; }
 
@@ -1386,6 +1606,43 @@ input[type="range"]::-moz-range-thumb {
   }
 
   .print-sheet-stdp-window-note {
+    font-size: 8pt;
+    color: #333;
+    font-style: italic;
+    margin-top: 4pt;
+  }
+
+  /* Comparator print summary table */
+  .print-sheet-comparator {
+    margin-bottom: 12pt;
+  }
+
+  .print-sheet-comparator-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 9pt;
+    margin-top: 4pt;
+  }
+
+  .print-sheet-comparator-table th {
+    text-align: left;
+    font-size: 8pt;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: #000;
+    border-bottom: 1.5pt solid #000;
+    padding: 3pt 6pt 3pt 0;
+  }
+
+  .print-sheet-comparator-table td {
+    padding: 3pt 6pt 3pt 0;
+    border-bottom: 1px solid #ddd;
+    color: #000;
+    vertical-align: top;
+  }
+
+  .print-sheet-comparator-note {
     font-size: 8pt;
     color: #333;
     font-style: italic;

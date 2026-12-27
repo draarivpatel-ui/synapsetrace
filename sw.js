@@ -1,5 +1,5 @@
-/* SynapseTrace Service Worker - Offline-first PWA (v7) */
-const CACHE_NAME = 'synapsetrace-v7';
+/* SynapseTrace Service Worker - Offline-first PWA (v8) */
+const CACHE_NAME = 'synapsetrace-v8';
 const ASSETS = [
   './',
   './index.html',
@@ -16,6 +16,7 @@ const ASSETS = [
   './src/myelination.js',
   './src/myelination-svg.js',
   './src/stdp-window.js',
+  './src/comparator.js',
 ];
 
 self.addEventListener('install', (event) => {

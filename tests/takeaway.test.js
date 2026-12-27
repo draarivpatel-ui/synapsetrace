@@ -2,7 +2,7 @@
  * SynapseTrace - Live Takeaway Banner Tests
  * Verifies the first-10-seconds takeaway sentence is computed from live
  * simulation state (never hardcoded), the Show me CTA rename, and the
- * service worker v7 cache contract.
+ * service worker v8 cache contract.
  */
 
 import { test } from 'node:test';
@@ -160,16 +160,16 @@ test('UI: index.html has the live takeaway banner and the Show me CTA', async ()
   assert.ok(appSrc.includes('updateTakeaway()'), 'app.js should call updateTakeaway()');
 });
 
-test('SW: cache v7, precache paths exist on disk, fetch scoped to CACHE_NAME with ignoreSearch', async () => {
+test('SW: cache v8, precache paths exist on disk, fetch scoped to CACHE_NAME with ignoreSearch', async () => {
   const fs = await import('node:fs');
   const path = await import('node:path');
   const url = await import('node:url');
   const repoRoot = path.resolve(path.dirname(url.fileURLToPath(import.meta.url)), '..');
   const swSrc = fs.readFileSync(path.join(repoRoot, 'sw.js'), 'utf8');
 
-  // Cache version bumped to v7
-  assert.ok(swSrc.includes("const CACHE_NAME = 'synapsetrace-v7'"),
-    'sw.js CACHE_NAME should be synapsetrace-v7');
+  // Cache version bumped to v8
+  assert.ok(swSrc.includes("const CACHE_NAME = 'synapsetrace-v8'"),
+    'sw.js CACHE_NAME should be synapsetrace-v8');
 
   // Activate cleanup strictly scoped to synapsetrace-* caches
   assert.ok(swSrc.includes("k.startsWith('synapsetrace-') && k !== CACHE_NAME"),

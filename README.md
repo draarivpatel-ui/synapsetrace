@@ -60,6 +60,19 @@ A dedicated interactive explorer for the Bi & Poo (1998) asymmetric learning win
 - Compact integration into the @media print lab summary sheet via beforeprint, preserving the non-clinical educational boundary on both screen and print
 - WCAG AA contrast (>= 4.5:1 text, >= 3.0:1 lines) verified in both light and dark themes across 6 viewport/theme configurations
 
+### 3c. Pharmacology & Channelopathy Patch-Clamp Comparator (v8)
+
+A dedicated baseline-vs-perturbed comparator that runs the real Hodgkin-Huxley RK4 solver twice under an identical current-clamp protocol (10 uA/cm^2, 5 ms onset, 10 ms pulse, 50 ms window, dt = 0.01 ms):
+
+- 5 clickable presets, each >= 44x44px: Normal Baseline, TTX Partial Na+ Block (ttxBlock = 0.5), TEA Partial K+ Block (teaBlock = 0.5), Hyperkalemia Elevated Extracellular K+ (EK = -60 mV), and Mild Hypothermia Q10 Slowing (6.3 degC to 1.3 degC)
+- Pure-DOM SVG overlay of the baseline and perturbed voltage traces V(t), built with createElementNS + textContent only (zero innerHTML), with grid, zero-mV reference, and stimulus pulse window markers
+- Exact metrics computed directly from the solver traces (zero fabricated numbers): peak amplitude (mV), action-potential width (FWHM ms, sub-dt linear interpolation referenced to the pre-peak foot), spike count, and stimulus threshold (uA/cm^2) located by deterministic 20-step bisection on the real solver (0 = spontaneous firing, null = no AP up to 100 uA/cm^2)
+- Side-by-side metrics table (Metric / Baseline / Perturbed / Delta) with an aria-live="polite" plain-English outcome sentence
+- OWASP-safe CSV export (leading = + - @ tab CR LF neutralized, RFC 4180 quoting) reusing the stdp-window sanitizer
+- Compact integration into the @media print lab summary sheet via beforeprint (hh tab), preserving the non-clinical educational boundary on screen and print; print sheet remains 1 page on US Letter and A4
+- Honors prefers-reduced-motion: reduce; WCAG AA contrast via the existing design tokens in both themes
+- Pre-existing solver math untouched: presets only pass parameter overrides simulate() already accepts; 0 diff in hh.js, axon.js, stdp.js, export.js, takeaway.js, and LICENSE
+
 ### 4. Show Me Tour
 
 Six-step interactive tour built into the UI:
@@ -75,13 +88,13 @@ Keyboard navigation (arrow keys, Escape) supported. Click "Show me" to start.
 
 A live takeaway banner at the top of the workspace summarizes the active simulation in one plain-English sentence computed directly from the current simulation state (spike count and peak for patch clamp, conduction velocity and safety factor for the axon, weight change for STDP).
 
-### 5. Zero-Backend Shareable Experiment Links (v5, unchanged in v7)
+### 5. Zero-Backend Shareable Experiment Links (v5, unchanged in v8)
 
 Encode the active preset and biophysical stimulation parameters into the URL hash (`#sim=...`) with a Copy Share Link button. The link fully reproduces the experiment on any device with no server, database, or tracking. Strictly sanitized on decode: every value is clamped to its slider range, unknown keys and tabs are rejected, and 75+ hostile/malformed hash payloads (script injection, SQL injection, path traversal, null bytes, format strings, prototype pollution, overlong UTF-8, CRLF injection, XXE, and more) are fuzzed to confirm safe fallback to defaults without errors. The button shows a WCAG AA `.copied` confirmation state.
 
-### 6. Ink-Friendly 1-Page Print Lab Summary Sheet (v5, extended in v7)
+### 6. Ink-Friendly 1-Page Print Lab Summary Sheet (v5, extended in v7 and v8)
 
-A Print Lab Sheet button triggers a clean `@media print` layout that summarizes the active axonal/synaptic configuration, safety-factor and propagation metrics, STDP protocol result, and an explicit educational/non-clinical boundary disclaimer. The print sheet is hidden on screen and renders as a single ink-friendly black-on-white page.
+A Print Lab Sheet button triggers a clean `@media print` layout that summarizes the active axonal/synaptic configuration, safety-factor and propagation metrics, STDP protocol result, comparator baseline-vs-perturbed metrics (hh tab), and an explicit educational/non-clinical boundary disclaimer. The print sheet is hidden on screen and renders as a single ink-friendly black-on-white page on US Letter and A4.
 
 ## Technology
 
@@ -100,7 +113,7 @@ synapsetrace/
   index.html          Main application page
   app.js              UI logic, plotting, Show me tour, share links, print sheet
   styles.css          Design system (light/dark themes, print layout)
-  sw.js               Service worker for offline PWA (v7)
+  sw.js               Service worker for offline PWA (v8)
   manifest.json       PWA manifest
   .nojekyll           GitHub Pages configuration
   LICENSE             MIT License
@@ -115,6 +128,7 @@ synapsetrace/
     myelination.js    Myelination trade-off lab pure analysis helpers
     myelination-svg.js  Safe-DOM SVG builder for the myelination lab
     stdp-window.js    STDP timing-window & spike-pairing explorer (v7)
+    comparator.js     Pharmacology & channelopathy patch-clamp comparator (v8)
   tests/
     hh.test.js        HH solver unit tests
     axon.test.js      Axon simulator unit tests
@@ -126,9 +140,10 @@ synapsetrace/
     printsheet.test.js  Print summary builder and disclaimer tests
     accessibility.test.js  WCAG contrast, touch target, and disclaimer regression tests
     myelination.test.js  Myelination lab sweep, SVG, and accessibility tests
-    stdp-window.test.js  STDP window explorer, CSV safety, and v7 parity tests
+    stdp-window.test.js  STDP window explorer, CSV safety, and v8 parity tests
+    comparator.test.js  Comparator solver parity, threshold bisection, CSV safety, and v8 parity tests
   scripts/
-    check.js          Syntax, external URL, dash, Math.random, SW v7 verification
+    check.js          Syntax, external URL, dash, Math.random, SW v8 verification
   package.json        npm scripts (test, check)
 ```
 
@@ -155,7 +170,7 @@ npm run check   # Verify syntax, zero external URLs, .nojekyll
 
 ### Test Coverage
 
-- 463 deterministic unit and integration tests across all modules (0 failures)
+- 530 deterministic unit and integration tests across all modules (0 failures)
 - RK4 stability, convergence, and `vtrap` singularity continuity verification
 - Resting potential (~-65 mV) and AP peak (>+25 mV) benchmarks
 - Absolute refractory period measurement
@@ -169,17 +184,18 @@ npm run check   # Verify syntax, zero external URLs, .nojekyll
 - Bi & Poo window parameter validation
 - Canvas DPR idempotency (no height explosion on Retina displays)
 - CSV/JSON export round-trip tests (including live pairing-protocol STDP CSV export)
-- Live takeaway sentence computed from simulation state for all three tabs, Show me CTA rename, and service worker v7 cache contract (precache paths verified on disk, `ignoreSearch`, prefix-scoped cleanup)
+- Live takeaway sentence computed from simulation state for all three tabs, Show me CTA rename, and service worker v8 cache contract (precache paths verified on disk, `ignoreSearch`, prefix-scoped cleanup)
 - URL hash encode/decode round-trip for all three tabs with default and custom values
 - 75+ hostile/malformed hash fuzz inputs (script/SQL/LDAP/XPath/command injection, path traversal, null bytes, format strings, prototype pollution, overlong UTF-8, CRLF injection, XXE, numeric edge cases, structural attacks) all falling back safely
 - Print summary builder structure, configuration/metrics content, disclaimer presence, and no-dash verification for all three experiment types
 - Accessibility regression: footer educational disclaimer, `--border-strong` >= 3.0:1 in both themes (WCAG 1.4.11), range input 44px touch targets with 6px visual track, `.header-right` flex-wrap, button label spans for mobile collapse
 - STDP window explorer: exact match against src/stdp.js at every dt in [-50,+50], causal LTP (dt > 0 => dW > 0), anti-causal LTD (dt < 0 => dW < 0), exponential decay monotonicity (|dW@+5ms| > |dW@+20ms| > |dW@+45ms|), weight clamping on 30-pair accumulation, OWASP CSV formula-injection safety, safe-DOM SVG construction (zero innerHTML), role="slider" keyboard accessibility (ArrowLeft/ArrowRight/Home/End), preset buttons >= 44px, and zero diff in pre-existing core biophysics files & LICENSE
+- Pharmacology & channelopathy comparator (v8, 67 tests): byte-exact trace parity with src/hh.js simulate() for baseline and all 5 perturbed presets, deterministic 20-step bisection stimulus threshold (fires at T, not at T - 0.001; 0 for spontaneous firing; null for full TTX block), exact FWHM interpolation math on synthetic traces, TTX peak/threshold direction, TEA and hypothermia AP broadening, hyperkalemia resting depolarization and hyperexcitability, OWASP CSV formula-injection neutralization, non-clinical disclaimer on screen/print/CSV, safe-DOM SVG (zero innerHTML), preset buttons >= 44px, prefers-reduced-motion honor, beforeprint print-sheet integration, synapsetrace-v8 SW parity, and zero diff in pre-existing core biophysics files & LICENSE
 - Cross-module determinism verification
 
-### Browser Verification (v7, 6-config matrix)
+### Browser Verification (v7 baseline, 6-config matrix)
 
-Real headless Chromium CDP verification across 6 matrix combinations (320x640, 390x844, 1280x800, each in light and dark themes):
+Real headless Chromium CDP verification across 6 matrix combinations (320x640, 390x844, 1280x800, each in light and dark themes), performed for the v7 release:
 
 | Config | Overflow | Console | Page | External | Text min | Line min | <44px | Errors |
 |--------|----------|---------|------|----------|----------|----------|-------|--------|
@@ -204,6 +220,8 @@ Real headless Chromium CDP verification across 6 matrix combinations (320x640, 3
 - Footer displays "Educational simulation only. Not for clinical or diagnostic use."
 - Share button, Print button, and Show me button present and visible in all combinations
 - Print sheet hidden on screen, visible only in `@media print`
+
+v8 note: the Pharmacology & Channelopathy Comparator was verified with 67 new deterministic Node tests (solver parity, bisection threshold, FWHM math, CSV safety, accessibility source contracts) plus the 7/7 static checks in `npm run check`; no new headless browser run was performed for v8. The service worker is bumped to `synapsetrace-v8` with `src/comparator.js` precached (16 paths, all verified on disk by the check script and tests).
 
 ## Scientific References
 

@@ -129,7 +129,7 @@ export function buildSTDPPrintSummary(result) {
  * Build the complete print summary for the active tab.
  *
  * @param {string} tab  One of 'hh', 'axon', 'stdp'
- * @param {object} results  Map with hhResult, axonResult, stdpResult, myelinationSweep, stdpWindow
+ * @param {object} results  Map with hhResult, axonResult, stdpResult, myelinationSweep, stdpWindow, comparator
  * @returns {object|null} Print summary or null if no result for the tab
  */
 export function buildPrintSummary(tab, results = {}) {
@@ -154,12 +154,19 @@ export function buildPrintSummary(tab, results = {}) {
     stdpWindow = results.stdpWindow;
   }
 
+  // Attach comparator data when available (hh tab)
+  let comparator = null;
+  if (tab === 'hh' && results.comparator) {
+    comparator = results.comparator;
+  }
+
   return {
     ...summary,
     myelination,
     stdpWindow,
+    comparator,
     disclaimer: DISCLAIMER,
     disclaimerLong: DISCLAIMER_LONG,
-    generatedBy: 'SynapseTrace v7 (NeuroQuest)',
+    generatedBy: 'SynapseTrace v8 (NeuroQuest)',
   };
 }

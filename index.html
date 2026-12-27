@@ -183,6 +183,25 @@
                 <span class="stat-value" id="stat-q10">--</span>
               </div>
             </div>
+
+            <!-- Interactive Pharmacology & Channelopathy Patch-Clamp Comparator (v8) -->
+            <div class="plot-card comparator-lab-card">
+              <div class="plot-header">
+                <h3>Pharmacology &amp; Channelopathy Patch-Clamp Comparator</h3>
+                <div class="plot-legend">
+                  <span class="legend-item"><span class="legend-swatch" style="background:var(--plot-v)"></span>Baseline</span>
+                  <span class="legend-item"><span class="legend-swatch" style="background:var(--plot-ltd)"></span>Perturbed</span>
+                </div>
+              </div>
+              <p class="comparator-lab-desc">Click a preset to overlay the perturbed voltage trace against the normal baseline under an identical current-clamp protocol. Peak amplitude, AP width (FWHM), spike count, and stimulus threshold are computed live from the same Hodgkin-Huxley RK4 solver.</p>
+              <div id="comparator-presets-container"></div>
+              <div id="comparator-chart-container"></div>
+              <div id="comparator-status-container"></div>
+              <div class="button-row">
+                <button id="comparator-export-csv" class="btn btn-ghost">Export Comparator CSV</button>
+              </div>
+              <p class="comparator-disclaimer">Educational simulation only. Not for clinical or diagnostic use.</p>
+            </div>
           </div>
         </div>
       </section>
@@ -458,6 +477,11 @@
         <h2 class="print-sheet-heading">STDP Timing-Window &amp; Spike-Pairing Explorer</h2>
         <table class="print-sheet-stdp-window-table" id="print-sheet-stdp-window-table"></table>
         <p class="print-sheet-stdp-window-note" id="print-sheet-stdp-window-note"></p>
+      </div>
+      <div class="print-sheet-comparator" id="print-sheet-comparator" hidden>
+        <h2 class="print-sheet-heading">Pharmacology &amp; Channelopathy Comparator</h2>
+        <table class="print-sheet-comparator-table" id="print-sheet-comparator-table"></table>
+        <p class="print-sheet-comparator-note" id="print-sheet-comparator-note"></p>
       </div>
       <footer class="print-sheet-footer">
         <p class="print-sheet-disclaimer" id="print-sheet-disclaimer"></p>
