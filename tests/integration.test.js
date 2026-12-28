@@ -496,8 +496,8 @@ test('REGRESSION: app.js setupCanvas recovers from hidden-tab width=0 init and s
   // sw.js must scope cache cleanup strictly to synapsetrace-* caches
   assert.ok(swSrc.includes("startsWith('synapsetrace-')"),
     'sw.js should only delete synapsetrace-* caches');
-  assert.ok(swSrc.includes("synapsetrace-v9"),
-    'sw.js should be bumped to synapsetrace-v9');
+  assert.ok(swSrc.includes("synapsetrace-v10"),
+    'sw.js should be bumped to synapsetrace-v10');
 });
 
 test('REGRESSION P0/P1 UI: HTML entities, no subtitle, mobile tabs, sweep HTML legend, and formatTick precision', async () => {
@@ -603,4 +603,38 @@ test('REGRESSION v5 UI: share button, print button, print sheet, and hash wiring
   assert.ok(!NO_DASHES.test(html), 'index.html must not contain em/en dashes');
   assert.ok(!NO_DASHES.test(appSrc), 'app.js must not contain em/en dashes');
   assert.ok(!NO_DASHES.test(css), 'styles.css must not contain em/en dashes');
+});
+
+test('REGRESSION P2-1: zero non-clearing innerHTML assignments in app.js and src/*.js', async () => {
+  const fs = await import('node:fs');
+  const path = await import('node:path');
+  const url = await import('node:url');
+  const repoRoot = path.resolve(path.dirname(url.fileURLToPath(import.meta.url)), '..');
+
+  const filesToScan = [
+    path.join(repoRoot, 'app.js'),
+    ...fs.readdirSync(path.join(repoRoot, 'src'))
+      .filter((f) => f.endsWith('.js'))
+      .map((f) => path.join(repoRoot, 'src', f)),
+  ];
+
+  // Match innerHTML assignments that are NOT simple clearing (innerHTML = '')
+  // Allow: innerHTML = ''  or  innerHTML = \"\"
+  // Disallow: innerHTML = <anything else> including template literals
+  const UNSAFE_INNERHTML = /\.innerHTML\s*=\s*(?!''|""|\s*''|\s*"")/;
+
+  for (const file of filesToScan) {
+    const rel = path.relative(repoRoot, file);
+    const content = fs.readFileSync(file, 'utf8');
+    const lines = content.split('\n');
+    for (let i = 0; i < lines.length; i++) {
+      const line = lines[i];
+      // Skip comment-only lines
+      const trimmed = line.trim();
+      if (trimmed.startsWith('//') || trimmed.startsWith('*') || trimmed.startsWith('/*')) continue;
+      if (UNSAFE_INNERHTML.test(line)) {
+        assert.fail(`${rel}:${i + 1}: unsafe innerHTML assignment (only innerHTML = '' clearing is allowed): ${trimmed}`);
+      }
+    }
+  }
 });

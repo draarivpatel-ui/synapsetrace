@@ -465,6 +465,12 @@ function updateHHStats(result) {
   // Color code
   $('#stat-resting').className = 'stat-value ' + (resting > -70 && resting < -60 ? 'good' : 'warn');
   $('#stat-peak').className = 'stat-value ' + (peakV > 25 ? 'good' : peakV > 0 ? 'warn' : 'bad');
+
+  // Show educational note when TEA block exceeds 80%
+  const teaNote = $('#hh-tea-note');
+  if (teaNote) {
+    teaNote.hidden = !(params.teaBlock > 0.8);
+  }
 }
 
 function exportHHCSV() {
@@ -647,7 +653,11 @@ function plotAxon(result) {
   for (let i = 0; i < maxLegend; i++) {
     const item = document.createElement('span');
     item.className = 'legend-item';
-    item.innerHTML = `<span class="legend-swatch" style="background:${colors[i]}"></span>Node ${i}`;
+    const swatch = document.createElement('span');
+    swatch.className = 'legend-swatch';
+    swatch.style.background = colors[i];
+    item.appendChild(swatch);
+    item.appendChild(document.createTextNode('Node ' + i));
     legend.appendChild(item);
   }
   if (numNodes > maxLegend) {

@@ -5,7 +5,7 @@
  * answers, determinism, zero NaN/Infinity in all outputs, OWASP CSV
  * formula-injection neutralization, progress/mastery tracking,
  * safe-DOM SVG construction (no innerHTML), >= 44px touch targets,
- * non-clinical educational boundary, synapsetrace-v9 SW parity,
+ * non-clinical educational boundary, synapsetrace-v10 SW parity,
  * zero diff in pre-existing core biophysics files & LICENSE, and
  * zero em/en dashes.
  */
@@ -747,12 +747,12 @@ test('CASE: app.js has no em/en dashes', () => {
   assert.ok(!NO_DASHES.test(src), 'app.js must not contain em/en dashes');
 });
 
-// ---------- Service worker v9 parity ----------
+// ---------- Service worker v10 parity ----------
 
-test('CASE: sw.js cache name is synapsetrace-v9', () => {
+test('CASE: sw.js cache name is synapsetrace-v10', () => {
   const src = readFileSync(join(ROOT, 'sw.js'), 'utf8');
-  assert.ok(src.includes("const CACHE_NAME = 'synapsetrace-v9'"), 'SW must use v9 cache');
-  assert.ok(!src.includes("synapsetrace-v8'"), 'SW must not reference v8 cache name');
+  assert.ok(src.includes("const CACHE_NAME = 'synapsetrace-v10'"), 'SW must use v10 cache');
+  assert.ok(!src.includes("synapsetrace-v9'"), 'SW must not reference v9 cache name');
 });
 
 test('CASE: sw.js precaches cases.js', () => {
@@ -772,20 +772,20 @@ test('CASE: sw.js has no em/en dashes', () => {
   assert.ok(!NO_DASHES.test(src), 'sw.js must not contain em/en dashes');
 });
 
-// ---------- Check script v9 contract ----------
+// ---------- Check script v10 contract ----------
 
-test('CASE: scripts/check.js verifies the v9 contract', () => {
+test('CASE: scripts/check.js verifies the v10 contract', () => {
   const src = readFileSync(join(ROOT, 'scripts', 'check.js'), 'utf8');
-  assert.ok(src.includes('synapsetrace-v9'), 'check.js must verify v9');
-  assert.ok(!src.includes("CACHE_NAME = 'synapsetrace-v8'"), 'check.js must not check for v8');
+  assert.ok(src.includes('synapsetrace-v10'), 'check.js must verify v10');
+  assert.ok(!src.includes("CACHE_NAME = 'synapsetrace-v9'"), 'check.js must not check for v9');
 });
 
-// ---------- Print sheet v9 parity ----------
+// ---------- Print sheet v10 parity ----------
 
-test('CASE: printsheet.js generatedBy says v9', () => {
+test('CASE: printsheet.js generatedBy says v10', () => {
   const src = readFileSync(join(ROOT, 'src', 'printsheet.js'), 'utf8');
-  assert.ok(src.includes('SynapseTrace v9'), 'printsheet.js must reference v9');
-  assert.ok(!src.includes('SynapseTrace v8'), 'printsheet.js must not reference v8');
+  assert.ok(src.includes('SynapseTrace v10'), 'printsheet.js must reference v10');
+  assert.ok(!src.includes('SynapseTrace v9'), 'printsheet.js must not reference v9');
 });
 
 // ---------- Core biophysics files untouched (0 diff) ----------

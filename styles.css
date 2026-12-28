@@ -1166,6 +1166,19 @@ input[type="range"]::-moz-range-thumb {
 /* ---------- Pharmacology & Channelopathy Patch-Clamp Comparator (v8) ---------- */
 .comparator-lab-card { overflow: hidden; }
 
+.hh-tea-note {
+  font-size: 0.8125rem;
+  color: var(--text-secondary);
+  background: var(--bg-tertiary, var(--bg-secondary));
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  padding: 10px 14px;
+  margin-top: 12px;
+  line-height: 1.5;
+}
+
+.hh-tea-note[hidden] { display: none; }
+
 .comparator-lab-desc {
   font-size: 0.8125rem;
   color: var(--text-secondary);

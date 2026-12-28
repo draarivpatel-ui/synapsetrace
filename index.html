@@ -188,6 +188,8 @@
               </div>
             </div>
 
+            <p class="hh-tea-note" id="hh-tea-note" hidden>High TEA block: in this simplified 3-current HH model, full K+ block leaves only the weak leak current to repolarize the membrane, which can produce non-physiological voltage plateaus above ENa (50 mV). This is expected model behavior, not a solver bug.</p>
+
             <!-- Interactive Pharmacology & Channelopathy Patch-Clamp Comparator (v8) -->
             <div class="plot-card comparator-lab-card">
               <div class="plot-header">
@@ -197,7 +199,7 @@
                   <span class="legend-item"><span class="legend-swatch" style="background:var(--plot-ltd)"></span>Perturbed</span>
                 </div>
               </div>
-              <p class="comparator-lab-desc">Click a preset to overlay the perturbed voltage trace against the normal baseline under an identical current-clamp protocol. Peak amplitude, AP width (FWHM), spike count, and stimulus threshold are computed live from the same Hodgkin-Huxley RK4 solver.</p>
+              <p class="comparator-lab-desc">Click a preset to overlay the perturbed voltage trace against the normal baseline under an identical current-clamp protocol. Peak amplitude, AP width (FWHM), spike count, and stimulus threshold are computed live from the same Hodgkin-Huxley RK4 solver. "Resting Vm" is the pre-pulse baseline mean over the first 2 ms, capturing the early equilibrium shift when EK changes (e.g. hyperkalemia); it may include transient drift from the non-equilibrated initial condition rather than a true steady-state equilibrium.</p>
               <div id="comparator-presets-container"></div>
               <div id="comparator-chart-container"></div>
               <div id="comparator-status-container"></div>

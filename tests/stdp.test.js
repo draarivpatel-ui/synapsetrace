@@ -181,6 +181,14 @@ test('simulatePairingProtocol with dt=0 causes no change', () => {
   assert.ok(Math.abs(r.totalChange) < 1e-15);
 });
 
+test('BENCHMARK P1-2: simulatePairingProtocol({pairingDt:10, numPairings:60, wInitial:0.5}).totalChange matches +0.166592 within 1e-5', () => {
+  const r = simulatePairingProtocol({ pairingDt: 10, numPairings: 60, wInitial: 0.5 });
+  assert.ok(
+    Math.abs(r.totalChange - 0.166592) < 1e-5,
+    `totalChange = ${r.totalChange}, expected +0.166592 within 1e-5`
+  );
+});
+
 test('simulatePairingProtocol weight trace has correct length', () => {
   const r = simulatePairingProtocol({ pairingDt: 10, numPairings: 60 });
   assert.strictEqual(r.weightTrace.length, 61); // initial + 60 pairings

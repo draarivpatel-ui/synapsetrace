@@ -19,7 +19,7 @@
     "pwa",
     "offline-first"
   ],
-  "author": "draarivpatel-ui <287273626+draarivpatel-ui@users.noreply.github.com>",
+  "author": "draarivpatel-ui",
   "license": "MIT",
   "engines": {
     "node": ">=18.0.0"
