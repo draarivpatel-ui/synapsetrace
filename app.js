@@ -1932,7 +1932,7 @@ const DEMO_STEPS = [
   },
   {
     title: 'Demyelination Causes Conduction Block',
-    body: 'In multiple sclerosis, myelin degradation slows and eventually blocks action potential propagation. At 30% myelin integrity across a 3-internode lesion, downstream nodes fail to activate and the charge-based safety factor drops below 1.0.',
+    body: 'In multiple sclerosis, myelin degradation slows and eventually blocks action potential propagation. At 30% myelin integrity across a 3-internode lesion, the demyelinated mid-axon nodes 1-4 never cross 0 mV while the distal myelinated nodes 5-10 still fire, and the charge-based safety factor drops below 1.0.',
     tab: 'axon',
     action: () => {
       $('#axon-nodes').value = 11;

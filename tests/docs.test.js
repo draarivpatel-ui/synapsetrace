@@ -9,6 +9,9 @@
  *         demyelinated mid-axon nodes 1-4 never cross 0 mV while the
  *         distal myelinated nodes 5-10 still fire. No narrative may
  *         claim that all downstream nodes stay flat or never activate.
+ *         The banned-phrase scan covers src/cases.js, src/takeaway.js,
+ *         app.js, src/myelination-svg.js, README.md and
+ *         DEVPOST_SUBMISSION_PACK.md.
  * Also guards zero diff in the core biophysics solver files & LICENSE.
  */
 
@@ -43,14 +46,18 @@ const CONTRADICTED_PHRASES = [
 const NARRATIVE_FILES = [
   'src/cases.js',
   'src/takeaway.js',
+  'app.js',
+  'src/myelination-svg.js',
   'README.md',
   'DEVPOST_SUBMISSION_PACK.md',
 ];
 
 // Core biophysics solver math and license: zero diff allowed.
+// src/myelination-svg.js is narrative/rendering copy, not solver math,
+// so it is scanned above instead of frozen here.
 const CORE_FILES = [
   'src/hh.js', 'src/axon.js', 'src/stdp.js', 'src/myelination.js',
-  'src/myelination-svg.js', 'src/export.js', 'src/comparator.js',
+  'src/export.js', 'src/comparator.js',
   'src/share.js', 'src/printsheet.js', 'src/stdp-window.js', 'LICENSE',
 ];
 

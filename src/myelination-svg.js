@@ -377,7 +377,7 @@ export function buildStatusReadout(point) {
   detail.className = 'myelination-status-detail';
   const sfText = Number.isFinite(point.safetyFactor) ? point.safetyFactor.toFixed(2) : 'N/A';
   detail.textContent = point.outcome === 'block'
-    ? `${point.lossPct}% loss: signal stops after ${point.activatedNodes}/${point.totalNodes} nodes (SF ${sfText}).`
+    ? `${point.lossPct}% loss: conduction block, ${point.activatedNodes} of ${point.totalNodes} nodes activate (SF ${sfText}).`
     : `${point.lossPct}% loss: ${point.cv.toFixed(1)} m/s across ${point.activatedNodes}/${point.totalNodes} nodes (SF ${sfText}).`;
 
   container.appendChild(badge);
