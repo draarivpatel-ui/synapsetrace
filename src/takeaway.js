@@ -46,7 +46,7 @@ function axonTakeaway(result) {
   const sfText = Number.isFinite(sf) ? sf.toFixed(2) : 'N/A';
 
   if (blockOccurred || conductionVelocity <= 0) {
-    return `At ${myelinPct}% myelin integrity the signal stops after ${activated} of ${numNodes} nodes: conduction block, safety factor ${sfText}.`;
+    return `At ${myelinPct}% myelin integrity conduction block occurs with ${activated} of ${numNodes} nodes firing, safety factor ${sfText}.`;
   }
   const reached = activated === numNodes ? `all ${numNodes} nodes` : `${activated} of ${numNodes} nodes`;
   return `At ${myelinPct}% myelin integrity the signal crosses ${reached} at ${conductionVelocity.toFixed(1)} m/s, safety factor ${sfText}.`;

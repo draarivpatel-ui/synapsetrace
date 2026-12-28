@@ -496,8 +496,8 @@ test('REGRESSION: app.js setupCanvas recovers from hidden-tab width=0 init and s
   // sw.js must scope cache cleanup strictly to synapsetrace-* caches
   assert.ok(swSrc.includes("startsWith('synapsetrace-')"),
     'sw.js should only delete synapsetrace-* caches');
-  assert.ok(swSrc.includes("synapsetrace-v11"),
-    'sw.js should be bumped to synapsetrace-v11');
+  assert.ok(swSrc.includes("synapsetrace-v12"),
+    'sw.js should be bumped to synapsetrace-v12');
 });
 
 test('REGRESSION P0/P1 UI: HTML entities, no subtitle, mobile tabs, sweep HTML legend, and formatTick precision', async () => {

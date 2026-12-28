@@ -2,7 +2,7 @@
  * SynapseTrace - Myelination Trade-Off Lab Tests (v9)
  * Verifies: sweep determinism, conduction-velocity drop / block detection,
  * safe-DOM SVG construction (no innerHTML with dynamic data), native print
- * wiring (beforeprint), synapsetrace-v11 SW parity, preset button >= 44px,
+ * wiring (beforeprint), synapsetrace-v12 SW parity, preset button >= 44px,
  * role="slider" keyboard accessibility, and zero em/en dashes.
  */
 
@@ -483,11 +483,11 @@ test('MYELIN: printsheet.js generatedBy says v9.2', () => {
   assert.ok(!src.includes('SynapseTrace v10'), 'printsheet.js must not reference v10');
 });
 
-// ---------- Service worker v11 parity ----------
+// ---------- Service worker v12 parity ----------
 
-test('MYELIN: sw.js cache name is synapsetrace-v11', () => {
+test('MYELIN: sw.js cache name is synapsetrace-v12', () => {
   const src = readFileSync(join(ROOT, 'sw.js'), 'utf8');
-  assert.ok(src.includes("const CACHE_NAME = 'synapsetrace-v11'"), 'SW must use v11 cache');
+  assert.ok(src.includes("const CACHE_NAME = 'synapsetrace-v12'"), 'SW must use v12 cache');
   assert.ok(!src.includes("synapsetrace-v9'"), 'SW must not reference v9 cache name');
 });
 
@@ -503,11 +503,11 @@ test('MYELIN: sw.js has no em/en dashes', () => {
   assert.ok(!NO_DASHES.test(src), 'sw.js must not contain em/en dashes');
 });
 
-// ---------- Check script v11 contract ----------
+// ---------- Check script v12 contract ----------
 
-test('MYELIN: scripts/check.js verifies v11 contract', () => {
+test('MYELIN: scripts/check.js verifies v12 contract', () => {
   const src = readFileSync(join(ROOT, 'scripts', 'check.js'), 'utf8');
-  assert.ok(src.includes('synapsetrace-v11'), 'check.js must verify v11');
+  assert.ok(src.includes('synapsetrace-v12'), 'check.js must verify v12');
   assert.ok(!src.includes("CACHE_NAME = 'synapsetrace-v9'"), 'check.js must not check for v9');
 });
 

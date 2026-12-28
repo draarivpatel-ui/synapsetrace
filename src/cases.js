@@ -200,10 +200,10 @@ export const CASES = Object.freeze([
     title: 'Case 4: Focal Demyelination Conduction Block',
     scenario:
       'A patient with multiple sclerosis shows focal myelin loss across three ' +
-      'internodes. Nerve conduction studies reveal that the action potential ' +
-      'fails to propagate past the lesion: downstream nodes never activate, ' +
-      'conduction velocity drops to zero, and the safety factor falls below 1. ' +
-      'Identify the most likely mechanism.',
+      'internodes. Nerve conduction studies reveal a propagation break at the ' +
+      'lesion: the demyelinated mid-axon nodes fail to fire while distal ' +
+      'myelinated nodes still activate, conduction velocity drops to zero, ' +
+      'and the safety factor falls below 1. Identify the most likely mechanism.',
     solver: 'axon',
     simOptions: Object.freeze({ ...CASES_AXON_PROTOCOL }),
     choices: Object.freeze([
@@ -215,15 +215,17 @@ export const CASES = Object.freeze([
     mechanismTag: 'Focal demyelination',
     explanationCorrect:
       'Correct. Focal demyelination increases internodal capacitance and leak ' +
-      'conductance, shunting the axial current that drives downstream nodes. ' +
-      'When the safety factor drops below 1, the downstream node cannot reach ' +
-      'threshold and conduction fails, exactly as seen in multiple sclerosis.',
+      'conductance, shunting the axial current across the lesion. When the ' +
+      'safety factor drops below 1, the demyelinated mid-axon nodes cannot ' +
+      'reach threshold and conduction fails across the lesion, exactly as ' +
+      'seen in multiple sclerosis.',
     explanationWrong:
       'Not quite. Conduction block localized to a focal lesion with safety ' +
       'factor below 1 is the hallmark of demyelination. Lost myelin increases ' +
-      'internodal capacitance and leak, shunting current so downstream nodes ' +
-      'never reach threshold. This is the cellular basis of MS conduction ' +
-      'failure.',
+      'internodal capacitance and leak, shunting current so the demyelinated ' +
+      'mid-axon nodes at the lesion never reach threshold while distal ' +
+      'myelinated nodes can still fire. This is the cellular basis of MS ' +
+      'conduction failure.',
     remediationPreset: Object.freeze({ tab: 'axon' }),
     workbench: Object.freeze({
       tab: 'axon',
@@ -402,7 +404,7 @@ function computeAxonCaseTrace(c) {
     {
       label: 'Conduction block',
       value: result.blockOccurred ? 'YES' : 'No',
-      delta: result.blockOccurred ? 'signal stops at lesion' : 'full propagation',
+      delta: result.blockOccurred ? 'propagation break at lesion' : 'full propagation',
     },
     {
       label: 'Safety factor (min)',

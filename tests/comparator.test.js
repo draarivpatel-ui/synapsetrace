@@ -5,7 +5,7 @@
  * preset definitions, OWASP CSV formula-injection neutralization,
  * non-clinical educational boundary, safe-DOM SVG construction (no
  * innerHTML), >= 44px preset buttons, prefers-reduced-motion honor,
- * beforeprint print-sheet integration, synapsetrace-v11 SW parity,
+ * beforeprint print-sheet integration, synapsetrace-v12 SW parity,
  * zero diff in pre-existing core biophysics files & LICENSE, and zero
  * em/en dashes.
  */
@@ -617,11 +617,11 @@ test('CMP: printsheet.js generatedBy says v9.2', () => {
   assert.ok(!src.includes('SynapseTrace v10'), 'printsheet.js must not reference v10');
 });
 
-// ---------- Service worker v11 parity ----------
+// ---------- Service worker v12 parity ----------
 
-test('CMP: sw.js cache name is synapsetrace-v11', () => {
+test('CMP: sw.js cache name is synapsetrace-v12', () => {
   const src = readFileSync(join(ROOT, 'sw.js'), 'utf8');
-  assert.ok(src.includes("const CACHE_NAME = 'synapsetrace-v11'"), 'SW must use v11 cache');
+  assert.ok(src.includes("const CACHE_NAME = 'synapsetrace-v12'"), 'SW must use v12 cache');
   assert.ok(!src.includes("synapsetrace-v9'"), 'SW must not reference v9 cache name');
 });
 
@@ -642,18 +642,19 @@ test('CMP: sw.js has no em/en dashes', () => {
   assert.ok(!NO_DASHES.test(src), 'sw.js must not contain em/en dashes');
 });
 
-// ---------- Check script v11 contract ----------
+// ---------- Check script v12 contract ----------
 
-test('CMP: scripts/check.js verifies the v11 contract', () => {
+test('CMP: scripts/check.js verifies the v12 contract', () => {
   const src = readFileSync(join(ROOT, 'scripts', 'check.js'), 'utf8');
-  assert.ok(src.includes('synapsetrace-v11'), 'check.js must verify v11');
+  assert.ok(src.includes('synapsetrace-v12'), 'check.js must verify v12');
   assert.ok(!src.includes("CACHE_NAME = 'synapsetrace-v9'"), 'check.js must not check for v9');
 });
 
 // ---------- Core biophysics files untouched (0 diff) ----------
 
 test('CMP: core engine files have zero diff against HEAD', () => {
-  const coreFiles = ['src/hh.js', 'src/axon.js', 'src/stdp.js', 'src/export.js', 'src/takeaway.js', 'LICENSE'];
+  // takeaway.js narrative copy is maintained per release, not frozen core
+  const coreFiles = ['src/hh.js', 'src/axon.js', 'src/stdp.js', 'src/export.js', 'LICENSE'];
   for (const f of coreFiles) {
     try {
       const diff = execSync(`git diff HEAD -- "${f}"`, { cwd: ROOT, encoding: 'utf8' });

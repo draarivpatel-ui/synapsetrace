@@ -5,7 +5,7 @@ Interactive Patch-Clamp, Myelinated Axon Conduction & STDP Plasticity Lab
 A zero-backend, offline-first static web application for exploring computational neuroscience. Built for the NeuroQuest hackathon.
 
 Live at: https://aariv.xyz/synapsetrace/
-Demo video: https://youtu.be/FPy3v5xygBU
+Demo video: https://youtu.be/uLJg9qJGSuw
 Repository: https://github.com/draarivpatel-ui/synapsetrace
 
 ## Features
@@ -28,7 +28,7 @@ Multi-compartment axon model with Nodes of Ranvier and internodal myelin:
 
 - IMEX integration scheme: RK4 for ionic currents, implicit (backward Euler) tridiagonal solve for axial cable coupling
 - Mammalian Node of Ranvier channel densities (`gNaNode = 1500 mS/cm^2`, `gKNode = 80 mS/cm^2`, `gLeakNode = 2.0 mS/cm^2`) with exact nodal leak reversal `ELNode` computed at initialization so `I_Na(-65) + I_K(-65) + I_L(-65) = 0` (zero resting drift across 50 ms)
-- True regenerative saltatory conduction across up to 21 nodes (`21/21` nodes with uniform downstream AP peaks around `+21` to `+24 mV`)
+- True regenerative saltatory conduction across up to 21 nodes (`21/21` nodes activated, with downstream AP peaks ranging from about `+21` to `+35 mV`)
 - Internodes are passive RC compartments; demyelination increases internodal capacitance (`Cm`) and leak conductance (`gLeak`)
 - Myelin integrity slider (100% healthy to 0% fully demyelinated)
 - Focal demyelination: selectable lesion start node and extent (multiple sclerosis model), with lesion bounds clamped dynamically to axon length
@@ -135,7 +135,7 @@ synapsetrace/
   index.html          Main application page
   app.js              UI logic, plotting, Show me tour, share links, print sheet
   styles.css          Design system (light/dark themes, print layout)
-  sw.js               Service worker for offline PWA (v11)
+  sw.js               Service worker for offline PWA (v12)
   manifest.json       PWA manifest
   .nojekyll           GitHub Pages configuration
   LICENSE             MIT License
@@ -163,11 +163,12 @@ synapsetrace/
     printsheet.test.js  Print summary builder and disclaimer tests
     accessibility.test.js  WCAG contrast, touch target, and disclaimer regression tests
     myelination.test.js  Myelination lab sweep, SVG, and accessibility tests
-    stdp-window.test.js  STDP window explorer, CSV safety, and v11 parity tests
-    comparator.test.js  Comparator solver parity, threshold bisection, CSV safety, and v11 parity tests
-    cases.test.js     Case lab solver parity, grading, progress, CSV safety, and v11 parity tests
+    stdp-window.test.js  STDP window explorer, CSV safety, and v12 parity tests
+    comparator.test.js  Comparator solver parity, threshold bisection, CSV safety, and v12 parity tests
+    cases.test.js     Case lab solver parity, grading, progress, CSV safety, and v12 parity tests
+    docs.test.js       Demo video URL parity and Case 4 narrative regression tests
   scripts/
-    check.js          Syntax, external URL, dash, Math.random, SW v11 verification
+    check.js          Syntax, external URL, dash, Math.random, SW v12 verification
   package.json        npm scripts (test, check)
 ```
 
@@ -194,7 +195,7 @@ npm run check   # Verify syntax, zero external URLs, .nojekyll
 
 ### Test Coverage
 
-- 611 deterministic unit and integration tests across all modules (0 failures)
+- 618 deterministic unit and integration tests across all modules (0 failures)
 - RK4 stability, convergence, and `vtrap` singularity continuity verification
 - Resting potential (~-65 mV) and AP peak (>+25 mV) benchmarks
 - Absolute refractory period measurement
@@ -208,17 +209,18 @@ npm run check   # Verify syntax, zero external URLs, .nojekyll
 - Bi & Poo window parameter validation
 - Canvas DPR idempotency (no height explosion on Retina displays)
 - CSV/JSON export round-trip tests (including live pairing-protocol STDP CSV export)
-- Live takeaway sentence computed from simulation state for all three tabs, Show me CTA rename, and service worker v11 cache contract (precache paths verified on disk, `ignoreSearch`, prefix-scoped cleanup)
+- Live takeaway sentence computed from simulation state for all three tabs, Show me CTA rename, and service worker v12 cache contract (precache paths verified on disk, `ignoreSearch`, prefix-scoped cleanup)
 - URL hash encode/decode round-trip for all three tabs with default and custom values
 - 75+ hostile/malformed hash fuzz inputs (script/SQL/LDAP/XPath/command injection, path traversal, null bytes, format strings, prototype pollution, overlong UTF-8, CRLF injection, XXE, numeric edge cases, structural attacks) all falling back safely
 - Print summary builder structure, configuration/metrics content, disclaimer presence, and no-dash verification for all three experiment types
 - Accessibility regression: footer educational disclaimer, `--border-strong` >= 3.0:1 in both themes (WCAG 1.4.11), range input 44px touch targets with 6px visual track, `.header-right` flex-wrap, button label spans for mobile collapse
 - STDP window explorer: exact match against src/stdp.js at every dt in [-50,+50], causal LTP (dt > 0 => dW > 0), anti-causal LTD (dt < 0 => dW < 0), exponential decay monotonicity (|dW@+5ms| > |dW@+20ms| > |dW@+45ms|), weight clamping on 30-pair accumulation, OWASP CSV formula-injection safety, safe-DOM SVG construction (zero innerHTML), role="slider" keyboard accessibility (ArrowLeft/ArrowRight/Home/End), preset buttons >= 44px, and zero diff in pre-existing core biophysics files & LICENSE
-- Pharmacology & channelopathy comparator (v8, 67 tests): byte-exact trace parity with src/hh.js simulate() for baseline and all 5 perturbed presets, deterministic 20-step bisection stimulus threshold (fires at T, not at T - 0.001; 0 for spontaneous firing; null for full TTX block), exact FWHM interpolation math on synthetic traces, TTX peak/threshold direction, TEA and hypothermia AP broadening, hyperkalemia resting depolarization and hyperexcitability, OWASP CSV formula-injection neutralization, non-clinical disclaimer on screen/print/CSV, safe-DOM SVG (zero innerHTML), preset buttons >= 44px, prefers-reduced-motion honor, beforeprint print-sheet integration, synapsetrace-v11 SW parity, and zero diff in pre-existing core biophysics files & LICENSE
-- Neurophysiology diagnostic case lab (v9, 78 tests): byte-exact trace parity with src/hh.js simulate(), src/axon.js simulateAxon(), and src/stdp.js simulatePairingProtocol() for all 5 cases, biophysics direction verification (TTX blunted peak + elevated threshold, TEA broadened FWHM, hyperkalemia depolarized rest, demyelination block with SF < 1, STDP LTD for dt < 0), grading right/wrong answers with mechanism tags and remediation presets, determinism across repeated calls, zero NaN/Infinity in all trace/clue/chart outputs, progress/mastery tracking with attempt accumulation and best-score retention, OWASP CSV formula-injection neutralization, non-clinical disclaimer on screen and CSV, safe-DOM SVG (zero innerHTML), case pills and choice buttons >= 44px, prefers-reduced-motion honor, workbench target slider parity with simOptions, synapsetrace-v11 SW parity, and zero diff in pre-existing core biophysics files & LICENSE
+- Pharmacology & channelopathy comparator (v8, 67 tests): byte-exact trace parity with src/hh.js simulate() for baseline and all 5 perturbed presets, deterministic 20-step bisection stimulus threshold (fires at T, not at T - 0.001; 0 for spontaneous firing; null for full TTX block), exact FWHM interpolation math on synthetic traces, TTX peak/threshold direction, TEA and hypothermia AP broadening, hyperkalemia resting depolarization and hyperexcitability, OWASP CSV formula-injection neutralization, non-clinical disclaimer on screen/print/CSV, safe-DOM SVG (zero innerHTML), preset buttons >= 44px, prefers-reduced-motion honor, beforeprint print-sheet integration, synapsetrace-v12 SW parity, and zero diff in pre-existing core biophysics files & LICENSE
+- Neurophysiology diagnostic case lab (v9, 78 tests): byte-exact trace parity with src/hh.js simulate(), src/axon.js simulateAxon(), and src/stdp.js simulatePairingProtocol() for all 5 cases, biophysics direction verification (TTX blunted peak + elevated threshold, TEA broadened FWHM, hyperkalemia depolarized rest, demyelination block with SF < 1, STDP LTD for dt < 0), grading right/wrong answers with mechanism tags and remediation presets, determinism across repeated calls, zero NaN/Infinity in all trace/clue/chart outputs, progress/mastery tracking with attempt accumulation and best-score retention, OWASP CSV formula-injection neutralization, non-clinical disclaimer on screen and CSV, safe-DOM SVG (zero innerHTML), case pills and choice buttons >= 44px, prefers-reduced-motion honor, workbench target slider parity with simOptions, synapsetrace-v12 SW parity, and zero diff in pre-existing core biophysics files & LICENSE
 - Cross-module determinism verification
 - P2-1 regression: zero non-clearing innerHTML assignments across app.js and all src/*.js (only innerHTML = '' clearing allowed)
 - P1-2 benchmark: simulatePairingProtocol({pairingDt:10, numPairings:60, wInitial:0.5}).totalChange matches +0.166592 within 1e-5
+- Documentation regression (tests/docs.test.js, 7 tests): demo video URL parity (live voiced film referenced in README and DEVPOST pack, superseded video id absent), Case 4 narrative honesty (no copy contradicted by the live activated-node pattern [0,5,6,7,8,9,10] with min SF 0.819), live takeaway block sentence reporting, and zero diff in core biophysics solver files & LICENSE
 
 ### Browser Verification (v9.2 release, SW cache v11, 6-config matrix)
 
