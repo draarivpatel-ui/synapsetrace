@@ -5,7 +5,7 @@
  * preset definitions, OWASP CSV formula-injection neutralization,
  * non-clinical educational boundary, safe-DOM SVG construction (no
  * innerHTML), >= 44px preset buttons, prefers-reduced-motion honor,
- * beforeprint print-sheet integration, synapsetrace-v10 SW parity,
+ * beforeprint print-sheet integration, synapsetrace-v11 SW parity,
  * zero diff in pre-existing core biophysics files & LICENSE, and zero
  * em/en dashes.
  */
@@ -593,7 +593,7 @@ test('CMP: buildPrintSummary attaches comparator data for the hh tab', () => {
   assert.ok(summary);
   assert.ok(summary.comparator, 'Expected comparator data in summary');
   assert.strictEqual(summary.comparator.rows.length, 5);
-  assert.ok(summary.generatedBy.includes('v10'), 'Expected v10 in generatedBy');
+  assert.ok(summary.generatedBy.includes('v9.2'), 'Expected v9.2 in generatedBy');
   assert.strictEqual(summary.disclaimer, 'Educational simulation only. Not for clinical or diagnostic use.');
 });
 
@@ -611,17 +611,17 @@ test('CMP: buildPrintSummary comparator is null for non-hh tabs and when absent'
   assert.strictEqual(stdpSummary.comparator, null, 'comparator must not attach to the stdp tab');
 });
 
-test('CMP: printsheet.js generatedBy says v10', () => {
+test('CMP: printsheet.js generatedBy says v9.2', () => {
   const src = readFileSync(join(ROOT, 'src', 'printsheet.js'), 'utf8');
-  assert.ok(src.includes('SynapseTrace v10'), 'printsheet.js must reference v10');
-  assert.ok(!src.includes('SynapseTrace v9'), 'printsheet.js must not reference v9');
+  assert.ok(src.includes('SynapseTrace v9.2'), 'printsheet.js must reference v9.2');
+  assert.ok(!src.includes('SynapseTrace v10'), 'printsheet.js must not reference v10');
 });
 
-// ---------- Service worker v10 parity ----------
+// ---------- Service worker v11 parity ----------
 
-test('CMP: sw.js cache name is synapsetrace-v10', () => {
+test('CMP: sw.js cache name is synapsetrace-v11', () => {
   const src = readFileSync(join(ROOT, 'sw.js'), 'utf8');
-  assert.ok(src.includes("const CACHE_NAME = 'synapsetrace-v10'"), 'SW must use v10 cache');
+  assert.ok(src.includes("const CACHE_NAME = 'synapsetrace-v11'"), 'SW must use v11 cache');
   assert.ok(!src.includes("synapsetrace-v9'"), 'SW must not reference v9 cache name');
 });
 
@@ -642,11 +642,11 @@ test('CMP: sw.js has no em/en dashes', () => {
   assert.ok(!NO_DASHES.test(src), 'sw.js must not contain em/en dashes');
 });
 
-// ---------- Check script v10 contract ----------
+// ---------- Check script v11 contract ----------
 
-test('CMP: scripts/check.js verifies the v10 contract', () => {
+test('CMP: scripts/check.js verifies the v11 contract', () => {
   const src = readFileSync(join(ROOT, 'scripts', 'check.js'), 'utf8');
-  assert.ok(src.includes('synapsetrace-v10'), 'check.js must verify v10');
+  assert.ok(src.includes('synapsetrace-v11'), 'check.js must verify v11');
   assert.ok(!src.includes("CACHE_NAME = 'synapsetrace-v9'"), 'check.js must not check for v9');
 });
 

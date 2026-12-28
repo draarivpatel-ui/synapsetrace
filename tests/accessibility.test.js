@@ -2,7 +2,8 @@
  * SynapseTrace - Accessibility Regression Tests (v5 fix round)
  * Verifies: footer educational disclaimer, --border-strong WCAG 1.4.11 contrast >= 3.0:1
  * in both themes, range input touch targets >= 44px, header-right flex-wrap for 320px,
- * and button label spans for mobile icon-only collapse.
+ * button label spans for mobile icon-only collapse, and .hh-tea-note CSS token validity
+ * with WCAG AA text contrast in both themes.
  */
 
 import { test } from 'node:test';
@@ -166,4 +167,51 @@ test('A11Y: header buttons wrap labels in <span> for mobile icon-only collapse',
 test('A11Y: no em/en dashes in styles.css', () => {
   const css = readFileSync(join(ROOT, 'styles.css'), 'utf8');
   assert.ok(!NO_DASHES.test(css), 'styles.css must not contain em/en dashes');
+});
+
+test('A11Y: .hh-tea-note uses only defined CSS tokens and passes WCAG AA contrast in both themes', () => {
+  const css = readFileSync(join(ROOT, 'styles.css'), 'utf8');
+
+  // Extract the .hh-tea-note rule block
+  const teaNoteBlock = css.match(/\.hh-tea-note\s*\{([^}]+)\}/);
+  assert.ok(teaNoteBlock, '.hh-tea-note rule must exist in styles.css');
+  const block = teaNoteBlock[1];
+
+  // Collect all var(--*) references in the block
+  const varRefs = [...block.matchAll(/var\((--[a-z-]+)/g)].map((m) => m[1]);
+  assert.ok(varRefs.length > 0, '.hh-tea-note must reference at least one CSS variable');
+
+  // Every referenced variable must be defined in :root and [data-theme="dark"]
+  const rootBlock = css.match(/:root\s*\{([^}]+)\}/);
+  const darkBlock = css.match(/\[data-theme="dark"\]\s*\{([^}]+)\}/);
+  assert.ok(rootBlock, ':root block must exist');
+  assert.ok(darkBlock, '[data-theme="dark"] block must exist');
+
+  for (const varName of varRefs) {
+    const inRoot = rootBlock[1].includes(varName + ':');
+    const inDark = darkBlock[1].includes(varName + ':');
+    assert.ok(inRoot, `.hh-tea-note references ${varName} which is not defined in :root`);
+    assert.ok(inDark, `.hh-tea-note references ${varName} which is not defined in [data-theme="dark"]`);
+  }
+
+  // Specific regression: --bg-tertiary and --bg-secondary must NOT appear (they are undefined)
+  assert.ok(!block.includes('--bg-tertiary'), '.hh-tea-note must not reference undefined --bg-tertiary');
+  assert.ok(!block.includes('--bg-secondary'), '.hh-tea-note must not reference undefined --bg-secondary');
+
+  // The background must be var(--bg-subtle)
+  assert.ok(block.includes('background: var(--bg-subtle)'),
+    '.hh-tea-note background must be var(--bg-subtle)');
+
+  // WCAG AA contrast: --text-secondary on --bg-subtle >= 4.5:1 in both themes
+  const lightText = extractVar(css, '--text-secondary', ':root');
+  const lightBg = extractVar(css, '--bg-subtle', ':root');
+  const darkText = extractVar(css, '--text-secondary', '[data-theme="dark"]');
+  const darkBg = extractVar(css, '--bg-subtle', '[data-theme="dark"]');
+  assert.ok(lightText && lightBg, 'light theme --text-secondary and --bg-subtle must be defined');
+  assert.ok(darkText && darkBg, 'dark theme --text-secondary and --bg-subtle must be defined');
+
+  const cLight = contrast(lightText, lightBg);
+  const cDark = contrast(darkText, darkBg);
+  assert.ok(cLight >= 4.5, `light .hh-tea-note contrast: ${cLight.toFixed(2)}:1 (need >= 4.5:1 WCAG AA)`);
+  assert.ok(cDark >= 4.5, `dark .hh-tea-note contrast: ${cDark.toFixed(2)}:1 (need >= 4.5:1 WCAG AA)`);
 });

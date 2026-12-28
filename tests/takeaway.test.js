@@ -160,16 +160,16 @@ test('UI: index.html has the live takeaway banner and the Show me CTA', async ()
   assert.ok(appSrc.includes('updateTakeaway()'), 'app.js should call updateTakeaway()');
 });
 
-test('SW: cache v10, precache paths exist on disk, fetch scoped to CACHE_NAME with ignoreSearch', async () => {
+test('SW: cache v11, precache paths exist on disk, fetch scoped to CACHE_NAME with ignoreSearch', async () => {
   const fs = await import('node:fs');
   const path = await import('node:path');
   const url = await import('node:url');
   const repoRoot = path.resolve(path.dirname(url.fileURLToPath(import.meta.url)), '..');
   const swSrc = fs.readFileSync(path.join(repoRoot, 'sw.js'), 'utf8');
 
-  // Cache version bumped to v10
-  assert.ok(swSrc.includes("const CACHE_NAME = 'synapsetrace-v10'"),
-    'sw.js CACHE_NAME should be synapsetrace-v10');
+  // Cache version bumped to v11
+  assert.ok(swSrc.includes("const CACHE_NAME = 'synapsetrace-v11'"),
+    'sw.js CACHE_NAME should be synapsetrace-v11');
 
   // Activate cleanup strictly scoped to synapsetrace-* caches
   assert.ok(swSrc.includes("k.startsWith('synapsetrace-') && k !== CACHE_NAME"),

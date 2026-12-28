@@ -167,6 +167,6 @@ export function buildPrintSummary(tab, results = {}) {
     comparator,
     disclaimer: DISCLAIMER,
     disclaimerLong: DISCLAIMER_LONG,
-    generatedBy: 'SynapseTrace v10 (NeuroQuest)',
+    generatedBy: 'SynapseTrace v9.2 (NeuroQuest)',
   };
 }
