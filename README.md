@@ -83,7 +83,7 @@ A dedicated interactive diagnostic mystery lab that turns the live biophysics en
 - 5 deterministic diagnostic cases, each with a clinical-style vignette, a live-computed mystery trace, a quantitative clues table, and 4 mechanistic multiple-choice buttons (each >= 44px, keyboard accessible)
 - Case 1 (Pufferfish Exposure / TTX Na+ block): real RK4 membrane trace with blunted peak, elevated threshold, normal rest; computed live via src/hh.js simulate() with ttxBlock = 0.5
 - Case 2 (Potassium Channel Blockade / TEA): broadened AP FWHM and repetitive firing; computed live via src/hh.js simulate() with teaBlock = 0.5
-- Case 3 (Hyperkalemia): depolarized resting potential and reduced spike amplitude from elevated extracellular K+; computed live via src/hh.js simulate() with channelParams.EK = -60
+- Case 3 (Hyperkalemia): depolarized resting potential and reduced spike amplitude relative to the depolarized resting potential from elevated extracellular K+; computed live via src/hh.js simulate() with channelParams.EK = -60
 - Case 4 (Focal Demyelination Conduction Block / MS model): real src/axon.js saltatory conduction failure at focal myelin loss (30% integrity, 3-internode lesion) with CV drop to zero and charge-based safety factor < 1
 - Case 5 (Post-Before-Pre Spike Timing Inversion / STDP LTD): real src/stdp.js synaptic depression when dt < 0 vs potentiation when dt > 0, computed live via simulatePairingProtocol()
 - Pure evaluation helper gradeCaseAttempt(caseId, choiceId) returning { correct, score, explanation, mechanismTag, remediationPreset } with instant biophysics-grounded feedback
@@ -195,7 +195,7 @@ npm run check   # Verify syntax, zero external URLs, .nojekyll
 
 ### Test Coverage
 
-- 618 deterministic unit and integration tests across all modules (0 failures)
+- 620 deterministic unit and integration tests across all modules (0 failures)
 - RK4 stability, convergence, and `vtrap` singularity continuity verification
 - Resting potential (~-65 mV) and AP peak (>+25 mV) benchmarks
 - Absolute refractory period measurement

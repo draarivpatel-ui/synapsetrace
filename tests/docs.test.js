@@ -12,6 +12,10 @@
  *         The banned-phrase scan covers src/cases.js, src/takeaway.js,
  *         app.js, src/myelination-svg.js, README.md and
  *         DEVPOST_SUBMISSION_PACK.md.
+ *   P2-1: Case 3 (hyperkalemia) amplitude wording must be qualified as
+ *         relative to the depolarized resting potential, because the live
+ *         clue table shows the absolute AP peak is NOT reduced (+0.5 mV
+ *         vs normal) while the amplitude relative to rest is reduced.
  * Also guards zero diff in the core biophysics solver files & LICENSE.
  */
 
@@ -22,7 +26,8 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { execSync } from 'node:child_process';
 import { simulateAxon, computeSafetyFactor } from '../src/axon.js';
-import { getCase, CASES_AXON_PROTOCOL } from '../src/cases.js';
+import { simulate, measureRestingPotential } from '../src/hh.js';
+import { getCase, computeCaseTrace, CASES_AXON_PROTOCOL, CASES_HH_PROTOCOL } from '../src/cases.js';
 import { buildTakeaway } from '../src/takeaway.js';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -129,6 +134,51 @@ test('DOCS: takeaway block sentence reports live counts without a prefix-stop cl
     `sentence must report live safety factor: ${sentence}`);
   assert.ok(!sentence.includes('stops after'), `sentence: ${sentence}`);
   assert.ok(!sentence.includes('signal stops'), `sentence: ${sentence}`);
+});
+
+test('DOCS: hyperkalemia amplitude wording is qualified relative to depolarized rest', () => {
+  const c = getCase('hyperkalemia-rest');
+  assert.ok(c, 'Case 3 must exist');
+  // Positive locks on the required qualified phrasing.
+  assert.ok(c.scenario.includes('reduced spike amplitude relative to'),
+    'scenario must qualify the amplitude claim relative to rest');
+  assert.ok(c.explanationCorrect.includes('relative to the depolarized resting potential'),
+    'explanationCorrect must qualify the amplitude claim relative to rest');
+  assert.ok(c.explanationWrong.includes('reduced spike amplitude relative to'),
+    'explanationWrong must qualify the amplitude claim relative to rest');
+  assert.ok(read('README.md').includes('reduced spike amplitude relative to the depolarized resting potential'),
+    'README must qualify the hyperkalemia amplitude claim relative to rest');
+  // No unqualified amplitude-reduction claim may remain in narrative copy.
+  const UNQUALIFIED = /reduc(?:ed|ing) spike amplitude(?![\s\S]{0,90}?relative to)/;
+  const texts = [
+    ['src/cases.js', read('src/cases.js')],
+    ['README.md', read('README.md')],
+    ['DEVPOST_SUBMISSION_PACK.md', read('DEVPOST_SUBMISSION_PACK.md')],
+    ['app.js', read('app.js')],
+  ];
+  for (const [rel, content] of texts) {
+    assert.ok(!UNQUALIFIED.test(content),
+      `${rel} must not claim reduced spike amplitude without a relative-to-rest qualifier`);
+  }
+});
+
+test('DOCS: live hyperkalemia engine output matches the qualified narrative', () => {
+  const hyper = computeCaseTrace('hyperkalemia-rest');
+  const base = simulate({ ...CASES_HH_PROTOCOL });
+  const baseRest = measureRestingPotential(base.t, base.V);
+  const basePeak = base.V.reduce((m, v) => (v > m ? v : m), -Infinity);
+  const hyperPeak = hyper.metrics.peakMv;
+  const hyperRest = hyper.metrics.restingMv;
+  // The live clue table shows the absolute AP peak is NOT reduced.
+  assert.ok(hyperPeak > basePeak,
+    `absolute peak must not be reduced: hyper ${hyperPeak} vs base ${basePeak}`);
+  const peakClue = hyper.clues.find((cl) => cl.label === 'AP peak amplitude');
+  assert.ok(peakClue && peakClue.delta.startsWith('+'),
+    `absolute peak clue delta must be non-negative, got ${peakClue && peakClue.delta}`);
+  // Amplitude relative to the depolarized resting potential IS reduced.
+  assert.ok((hyperPeak - hyperRest) < (basePeak - baseRest),
+    'amplitude relative to rest must be reduced under hyperkalemia');
+  assert.ok(hyperRest > baseRest, 'hyperkalemia must depolarize the resting potential');
 });
 
 test('DOCS: core biophysics solver files and LICENSE have zero diff against HEAD', () => {

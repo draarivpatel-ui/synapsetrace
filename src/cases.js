@@ -163,8 +163,9 @@ export const CASES = Object.freeze([
     scenario:
       'A patient with kidney failure has elevated serum potassium. Patch-clamp ' +
       'recording shows a depolarized resting potential (less negative than ' +
-      'normal), reduced spike amplitude, and increased excitability with ' +
-      'spontaneous firing. Identify the most likely mechanism.',
+      'normal), reduced spike amplitude relative to that depolarized rest, ' +
+      'and increased excitability with spontaneous firing. Identify the ' +
+      'most likely mechanism.',
     solver: 'hh',
     simOptions: Object.freeze({
       ...CASES_HH_PROTOCOL,
@@ -180,15 +181,17 @@ export const CASES = Object.freeze([
     explanationCorrect:
       'Correct. Elevated extracellular K+ shifts the K+ reversal potential ' +
       '(E_K) to a less negative value. This depolarizes the resting membrane, ' +
-      'which partially inactivates Na+ channels (reducing spike amplitude) ' +
-      'while bringing the membrane closer to threshold (increasing ' +
-      'excitability and causing spontaneous firing).',
+      'which partially inactivates Na+ channels (reducing spike amplitude ' +
+      'relative to the depolarized resting potential) while bringing the ' +
+      'membrane closer to threshold (increasing excitability and causing ' +
+      'spontaneous firing).',
     explanationWrong:
       'Not quite. A depolarized resting potential with reduced spike amplitude ' +
-      'and hyperexcitability is the signature of elevated extracellular K+. ' +
-      'The shifted E_K depolarizes V_rest, causing partial Na+ channel ' +
-      'inactivation (smaller spikes) while bringing the membrane closer to ' +
-      'threshold (spontaneous firing).',
+      'relative to that depolarized rest, plus hyperexcitability, is the ' +
+      'signature of elevated extracellular K+. The shifted E_K depolarizes ' +
+      'V_rest, causing partial Na+ channel inactivation (smaller spikes ' +
+      'relative to rest) while bringing the membrane closer to threshold ' +
+      '(spontaneous firing).',
     remediationPreset: Object.freeze({ tab: 'hh', comparatorPreset: 'hyperkalemia' }),
     workbench: Object.freeze({
       tab: 'hh',
