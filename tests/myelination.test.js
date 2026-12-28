@@ -1,8 +1,8 @@
 /**
- * SynapseTrace - Myelination Trade-Off Lab Tests (v8)
+ * SynapseTrace - Myelination Trade-Off Lab Tests (v9)
  * Verifies: sweep determinism, conduction-velocity drop / block detection,
  * safe-DOM SVG construction (no innerHTML with dynamic data), native print
- * wiring (beforeprint), synapsetrace-v8 SW parity, preset button >= 44px,
+ * wiring (beforeprint), synapsetrace-v9 SW parity, preset button >= 44px,
  * role="slider" keyboard accessibility, and zero em/en dashes.
  */
 
@@ -466,7 +466,7 @@ test('MYELIN: buildPrintSummary includes myelination data for axon tab', () => {
   assert.ok(summary);
   assert.ok(summary.myelination, 'Expected myelination data in summary');
   assert.ok(summary.myelination.sweepRows.length === 5);
-  assert.ok(summary.generatedBy.includes('v8'), 'Expected v8 in generatedBy');
+  assert.ok(summary.generatedBy.includes('v9'), 'Expected v9 in generatedBy');
 });
 
 test('MYELIN: buildPrintSummary myelination is null for non-axon tabs', () => {
@@ -477,18 +477,18 @@ test('MYELIN: buildPrintSummary myelination is null for non-axon tabs', () => {
   }
 });
 
-test('MYELIN: printsheet.js generatedBy says v8', () => {
+test('MYELIN: printsheet.js generatedBy says v9', () => {
   const src = readFileSync(join(ROOT, 'src', 'printsheet.js'), 'utf8');
-  assert.ok(src.includes('SynapseTrace v8'), 'printsheet.js must reference v8');
-  assert.ok(!src.includes('SynapseTrace v7'), 'printsheet.js must not reference v7');
+  assert.ok(src.includes('SynapseTrace v9'), 'printsheet.js must reference v9');
+  assert.ok(!src.includes('SynapseTrace v8'), 'printsheet.js must not reference v8');
 });
 
-// ---------- Service worker v8 parity ----------
+// ---------- Service worker v9 parity ----------
 
-test('MYELIN: sw.js cache name is synapsetrace-v8', () => {
+test('MYELIN: sw.js cache name is synapsetrace-v9', () => {
   const src = readFileSync(join(ROOT, 'sw.js'), 'utf8');
-  assert.ok(src.includes("const CACHE_NAME = 'synapsetrace-v8'"), 'SW must use v8 cache');
-  assert.ok(!src.includes("synapsetrace-v7'"), 'SW must not reference v7 cache name');
+  assert.ok(src.includes("const CACHE_NAME = 'synapsetrace-v9'"), 'SW must use v9 cache');
+  assert.ok(!src.includes("synapsetrace-v8'"), 'SW must not reference v8 cache name');
 });
 
 test('MYELIN: sw.js precaches myelination modules', () => {
@@ -503,12 +503,12 @@ test('MYELIN: sw.js has no em/en dashes', () => {
   assert.ok(!NO_DASHES.test(src), 'sw.js must not contain em/en dashes');
 });
 
-// ---------- Check script v8 contract ----------
+// ---------- Check script v9 contract ----------
 
-test('MYELIN: scripts/check.js verifies v8 contract', () => {
+test('MYELIN: scripts/check.js verifies v9 contract', () => {
   const src = readFileSync(join(ROOT, 'scripts', 'check.js'), 'utf8');
-  assert.ok(src.includes('synapsetrace-v8'), 'check.js must verify v8');
-  assert.ok(!src.includes("CACHE_NAME = 'synapsetrace-v7'"), 'check.js must not check for v7');
+  assert.ok(src.includes('synapsetrace-v9'), 'check.js must verify v9');
+  assert.ok(!src.includes("CACHE_NAME = 'synapsetrace-v8'"), 'check.js must not check for v8');
 });
 
 // ---------- Core biophysics files untouched ----------

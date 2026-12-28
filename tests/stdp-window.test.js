@@ -1,11 +1,11 @@
 /**
- * SynapseTrace - STDP Timing-Window & Spike-Pairing Explorer Tests (v8)
+ * SynapseTrace - STDP Timing-Window & Spike-Pairing Explorer Tests (v9)
  * Verifies: exact match against src/stdp.js at every dt, causal LTP
  * (dt > 0 => dW > 0), anti-causal LTD (dt < 0 => dW < 0), exponential
  * decay monotonicity (|dW@+5ms| > |dW@+20ms| > |dW@+45ms|), weight
  * clamping on 30-pair accumulation, OWASP CSV safety, safe-DOM SVG
  * construction (no innerHTML), role="slider" keyboard accessibility,
- * preset buttons >= 44px, synapsetrace-v8 SW parity, zero diff in
+ * preset buttons >= 44px, synapsetrace-v9 SW parity, zero diff in
  * pre-existing core biophysics files & LICENSE, and zero em/en dashes.
  */
 
@@ -659,7 +659,7 @@ test('STDPW: buildPrintSummary includes stdpWindow data for stdp tab', () => {
   assert.ok(summary);
   assert.ok(summary.stdpWindow, 'Expected stdpWindow data in summary');
   assert.strictEqual(summary.stdpWindow.pairingRows.length, 3);
-  assert.ok(summary.generatedBy.includes('v8'), 'Expected v8 in generatedBy');
+  assert.ok(summary.generatedBy.includes('v9'), 'Expected v9 in generatedBy');
 });
 
 test('STDPW: buildPrintSummary stdpWindow is null for non-stdp tabs', () => {
@@ -670,18 +670,18 @@ test('STDPW: buildPrintSummary stdpWindow is null for non-stdp tabs', () => {
   }
 });
 
-test('STDPW: printsheet.js generatedBy says v8', () => {
+test('STDPW: printsheet.js generatedBy says v9', () => {
   const src = readFileSync(join(ROOT, 'src', 'printsheet.js'), 'utf8');
-  assert.ok(src.includes('SynapseTrace v8'), 'printsheet.js must reference v8');
-  assert.ok(!src.includes('SynapseTrace v7'), 'printsheet.js must not reference v7');
+  assert.ok(src.includes('SynapseTrace v9'), 'printsheet.js must reference v9');
+  assert.ok(!src.includes('SynapseTrace v8'), 'printsheet.js must not reference v8');
 });
 
-// ---------- Service worker v8 parity ----------
+// ---------- Service worker v9 parity ----------
 
-test('STDPW: sw.js cache name is synapsetrace-v8', () => {
+test('STDPW: sw.js cache name is synapsetrace-v9', () => {
   const src = readFileSync(join(ROOT, 'sw.js'), 'utf8');
-  assert.ok(src.includes("const CACHE_NAME = 'synapsetrace-v8'"), 'SW must use v8 cache');
-  assert.ok(!src.includes("synapsetrace-v7'"), 'SW must not reference v7 cache name');
+  assert.ok(src.includes("const CACHE_NAME = 'synapsetrace-v9'"), 'SW must use v9 cache');
+  assert.ok(!src.includes("synapsetrace-v8'"), 'SW must not reference v8 cache name');
 });
 
 test('STDPW: sw.js precaches stdp-window.js', () => {
@@ -694,12 +694,12 @@ test('STDPW: sw.js has no em/en dashes', () => {
   assert.ok(!NO_DASHES.test(src), 'sw.js must not contain em/en dashes');
 });
 
-// ---------- Check script v8 contract ----------
+// ---------- Check script v9 contract ----------
 
-test('STDPW: scripts/check.js verifies v8 contract', () => {
+test('STDPW: scripts/check.js verifies v9 contract', () => {
   const src = readFileSync(join(ROOT, 'scripts', 'check.js'), 'utf8');
-  assert.ok(src.includes('synapsetrace-v8'), 'check.js must verify v8');
-  assert.ok(!src.includes("CACHE_NAME = 'synapsetrace-v7'"), 'check.js must not check for v7');
+  assert.ok(src.includes('synapsetrace-v9'), 'check.js must verify v9');
+  assert.ok(!src.includes("CACHE_NAME = 'synapsetrace-v8'"), 'check.js must not check for v8');
 });
 
 // ---------- Core biophysics files untouched (0 diff) ----------

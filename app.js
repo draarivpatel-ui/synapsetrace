@@ -48,6 +48,14 @@ import {
   buildComparatorStatusReadout, buildComparatorSummary,
   comparatorToCSV,
 } from './src/comparator.js';
+import {
+  CASES, getCase, computeCaseTrace, gradeCaseAttempt,
+  buildCaseChartModel, buildCaseChartSVG, buildCaseSelector,
+  buildCaseChoices, buildCaseCluesTable, buildCaseFeedback,
+  recordCaseResult, getCaseProgress, getCompletedCount,
+  isCaseCompleted, resetCaseProgress, loadProgressFromStorage,
+  exportCasesCsv, CASES_DISCLAIMER,
+} from './src/cases.js';
 
 // ---------- State ----------
 const state = {
@@ -67,6 +75,10 @@ const state = {
   stdpWindowPairingCount: 10,
   comparatorResult: null,
   comparatorPresetId: 'ttx',
+  caseSelectedId: 'ttx-pufferfish',
+  caseTrace: null,
+  caseChosenId: null,
+  caseGrade: null,
 };
 
 // ---------- DOM Helpers ----------
@@ -1352,6 +1364,200 @@ function initComparatorLab() {
   runComparatorLab();
 }
 
+// ---------- Neurophysiology Diagnostic Case Lab (v9) ----------
+
+/**
+ * Load the selected case: compute the live mystery trace and render.
+ */
+function runCaseLab() {
+  const c = getCase(state.caseSelectedId);
+  if (!c) return;
+  state.caseTrace = computeCaseTrace(c.id);
+  state.caseChosenId = null;
+  state.caseGrade = null;
+  renderCaseLab();
+}
+
+/**
+ * Render the full case lab: selector, scenario, chart, clues, choices.
+ * All DOM construction via createElement/createElementNS + textContent.
+ */
+function renderCaseLab() {
+  const c = getCase(state.caseSelectedId);
+  const trace = state.caseTrace;
+  if (!c || !trace) return;
+
+  // ----- Case selector pills -----
+  const selectorContainer = $('#case-selector-container');
+  if (selectorContainer) {
+    selectorContainer.replaceChildren(buildCaseSelector(state.caseSelectedId, {
+      onSelect: (caseId) => selectCase(caseId),
+    }));
+  }
+
+  // ----- Scenario text -----
+  const scenarioContainer = $('#case-scenario-container');
+  if (scenarioContainer) {
+    const scenarioBox = document.createElement('div');
+    scenarioBox.className = 'case-scenario';
+    const titleEl = document.createElement('h4');
+    titleEl.className = 'case-scenario-title';
+    titleEl.textContent = c.title;
+    const bodyEl = document.createElement('p');
+    bodyEl.className = 'case-scenario-body';
+    bodyEl.textContent = c.scenario;
+    scenarioBox.appendChild(titleEl);
+    scenarioBox.appendChild(bodyEl);
+    scenarioContainer.replaceChildren(scenarioBox);
+  }
+
+  // ----- Mystery trace SVG -----
+  const chartContainer = $('#case-chart-container');
+  if (chartContainer) {
+    const model = buildCaseChartModel(trace);
+    const svg = buildCaseChartSVG(model);
+    if (svg) {
+      chartContainer.replaceChildren(svg);
+    } else {
+      chartContainer.replaceChildren();
+    }
+  }
+
+  // ----- Quantitative clues table -----
+  const cluesContainer = $('#case-clues-container');
+  if (cluesContainer) {
+    cluesContainer.replaceChildren(buildCaseCluesTable(trace.clues));
+  }
+
+  // ----- Multiple-choice buttons -----
+  const choicesContainer = $('#case-choices-container');
+  if (choicesContainer) {
+    if (state.caseGrade) {
+      // Already answered: show choices as disabled with the chosen one highlighted
+      choicesContainer.replaceChildren(buildCaseChoices(c, state.caseChosenId, {
+        onAnswer: (choiceId) => answerCase(choiceId),
+      }));
+      choicesContainer.querySelectorAll('button').forEach((btn) => {
+        btn.disabled = true;
+      });
+    } else {
+      choicesContainer.replaceChildren(buildCaseChoices(c, null, {
+        onAnswer: (choiceId) => answerCase(choiceId),
+      }));
+    }
+  }
+
+  // ----- Feedback panel -----
+  const feedbackContainer = $('#case-feedback-container');
+  if (feedbackContainer) {
+    if (state.caseGrade) {
+      feedbackContainer.replaceChildren(buildCaseFeedback(state.caseGrade, c, {
+        onInspectWorkbench: () => inspectCaseInWorkbench(),
+      }));
+    } else {
+      feedbackContainer.replaceChildren();
+    }
+  }
+}
+
+/**
+ * Handle case selection from the pill row.
+ */
+function selectCase(caseId) {
+  state.caseSelectedId = caseId;
+  runCaseLab();
+}
+
+/**
+ * Handle an answer click: grade, record progress, re-render.
+ */
+function answerCase(choiceId) {
+  const grade = gradeCaseAttempt(state.caseSelectedId, choiceId);
+  if (!grade) return;
+  state.caseChosenId = choiceId;
+  state.caseGrade = grade;
+  recordCaseResult(state.caseSelectedId, grade.correct, grade.score);
+  renderCaseLab();
+}
+
+/**
+ * Jump to the workbench tab with the case's exact parameters loaded.
+ */
+function inspectCaseInWorkbench() {
+  const c = getCase(state.caseSelectedId);
+  if (!c || !c.workbench) return;
+
+  const wb = c.workbench;
+  switchToTab(wb.tab);
+
+  if (wb.tab === 'hh') {
+    for (const [sliderId, value] of Object.entries(wb.sliders)) {
+      const el = document.getElementById(sliderId);
+      if (el) el.value = String(value);
+    }
+    updateAllHHLabels();
+    runHH();
+    // Also snap the comparator to the matching preset if specified
+    if (c.remediationPreset && c.remediationPreset.comparatorPreset) {
+      state.comparatorPresetId = c.remediationPreset.comparatorPreset;
+      runComparatorLab();
+    }
+  } else if (wb.tab === 'axon') {
+    for (const [sliderId, value] of Object.entries(wb.sliders)) {
+      const el = document.getElementById(sliderId);
+      if (el) el.value = String(value);
+    }
+    syncAxonLesionBounds();
+    updateAllAxonLabels();
+    runAxon();
+    invalidateAxonSweep(true);
+  } else if (wb.tab === 'stdp') {
+    for (const [sliderId, value] of Object.entries(wb.sliders)) {
+      const el = document.getElementById(sliderId);
+      if (el) el.value = String(value);
+    }
+    updateAllSTDPLabels();
+    runSTDP();
+  }
+}
+
+/**
+ * Export the case scorecard as OWASP-safe CSV.
+ */
+function exportCaseCSV() {
+  const csv = exportCasesCsv();
+  downloadFile(csv, 'synapsetrace-cases-scorecard.csv', 'text/csv');
+}
+
+/**
+ * Reset all case progress with confirmation.
+ */
+function resetCaseProgressWithConfirm() {
+  resetCaseProgress();
+  state.caseChosenId = null;
+  state.caseGrade = null;
+  renderCaseLab();
+}
+
+/**
+ * Initialize the case lab.
+ */
+function initCaseLab() {
+  loadProgressFromStorage();
+
+  const exportBtn = $('#case-export-csv');
+  if (exportBtn) {
+    exportBtn.addEventListener('click', exportCaseCSV);
+  }
+
+  const resetBtn = $('#case-reset-progress');
+  if (resetBtn) {
+    resetBtn.addEventListener('click', resetCaseProgressWithConfirm);
+  }
+
+  runCaseLab();
+}
+
 // ---------- Shareable Experiment Links ----------
 let shareHashTimer = null;
 let copiedTimer = null;
@@ -1361,6 +1567,7 @@ let copiedTimer = null;
  */
 function collectShareValues(tab) {
   const mapping = SHARE_TO_SLIDER[tab];
+  if (!mapping) return {};
   const values = {};
   for (const key of Object.keys(mapping)) {
     const el = document.getElementById(mapping[key]);
@@ -1374,6 +1581,7 @@ function collectShareValues(tab) {
  */
 function applyShareValues(tab, values) {
   const mapping = SHARE_TO_SLIDER[tab];
+  if (!mapping) return;
   for (const key of Object.keys(mapping)) {
     const el = document.getElementById(mapping[key]);
     if (el && values[key] !== undefined) {
@@ -1411,6 +1619,7 @@ function scheduleHashUpdate() {
   clearTimeout(shareHashTimer);
   shareHashTimer = setTimeout(() => {
     const tab = state.activeTab;
+    if (!SHARE_TO_SLIDER[tab]) return; // tabs without share fields (e.g. cases) skip hash sync
     const values = collectShareValues(tab);
     const hash = encodeSimHash(tab, values);
     const newUrl = window.location.pathname + window.location.search + '#' + hash;
@@ -1841,6 +2050,12 @@ function clearDemoHighlight() {
 function updateTakeaway() {
   const el = $('#takeaway-text');
   if (!el) return;
+  if (state.activeTab === 'cases') {
+    const completed = getCompletedCount();
+    el.textContent = 'Diagnostic Case Lab: ' + completed + ' of ' + CASES.length +
+      ' cases solved. Inspect each live-computed mystery trace and identify the mechanism.';
+    return;
+  }
   const sentence = buildTakeaway(state.activeTab, {
     hhResult: state.hhResult,
     axonResult: state.axonResult,
@@ -1873,6 +2088,9 @@ function refreshAllPlots() {
       runSTDPWindowExplorer();
     }
   }
+  if (state.activeTab === 'cases' && state.caseTrace) {
+    renderCaseLab();
+  }
 }
 
 // ---------- Resize handling ----------
@@ -1898,6 +2116,7 @@ function init() {
   initHH();
   initAxon();
   initSTDP();
+  initCaseLab();
   initDemo();
   restoreFromHash();
 

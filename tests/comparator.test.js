@@ -1,11 +1,11 @@
 /**
- * SynapseTrace - Pharmacology & Channelopathy Patch-Clamp Comparator Tests (v8)
+ * SynapseTrace - Pharmacology & Channelopathy Patch-Clamp Comparator Tests (v9)
  * Verifies: exact solver parity with src/hh.js (zero fabricated numbers),
  * deterministic bisection stimulus threshold, FWHM measurement math,
  * preset definitions, OWASP CSV formula-injection neutralization,
  * non-clinical educational boundary, safe-DOM SVG construction (no
  * innerHTML), >= 44px preset buttons, prefers-reduced-motion honor,
- * beforeprint print-sheet integration, synapsetrace-v8 SW parity,
+ * beforeprint print-sheet integration, synapsetrace-v9 SW parity,
  * zero diff in pre-existing core biophysics files & LICENSE, and zero
  * em/en dashes.
  */
@@ -593,7 +593,7 @@ test('CMP: buildPrintSummary attaches comparator data for the hh tab', () => {
   assert.ok(summary);
   assert.ok(summary.comparator, 'Expected comparator data in summary');
   assert.strictEqual(summary.comparator.rows.length, 5);
-  assert.ok(summary.generatedBy.includes('v8'), 'Expected v8 in generatedBy');
+  assert.ok(summary.generatedBy.includes('v9'), 'Expected v9 in generatedBy');
   assert.strictEqual(summary.disclaimer, 'Educational simulation only. Not for clinical or diagnostic use.');
 });
 
@@ -611,18 +611,18 @@ test('CMP: buildPrintSummary comparator is null for non-hh tabs and when absent'
   assert.strictEqual(stdpSummary.comparator, null, 'comparator must not attach to the stdp tab');
 });
 
-test('CMP: printsheet.js generatedBy says v8', () => {
+test('CMP: printsheet.js generatedBy says v9', () => {
   const src = readFileSync(join(ROOT, 'src', 'printsheet.js'), 'utf8');
-  assert.ok(src.includes('SynapseTrace v8'), 'printsheet.js must reference v8');
-  assert.ok(!src.includes('SynapseTrace v7'), 'printsheet.js must not reference v7');
+  assert.ok(src.includes('SynapseTrace v9'), 'printsheet.js must reference v9');
+  assert.ok(!src.includes('SynapseTrace v8'), 'printsheet.js must not reference v8');
 });
 
-// ---------- Service worker v8 parity ----------
+// ---------- Service worker v9 parity ----------
 
-test('CMP: sw.js cache name is synapsetrace-v8', () => {
+test('CMP: sw.js cache name is synapsetrace-v9', () => {
   const src = readFileSync(join(ROOT, 'sw.js'), 'utf8');
-  assert.ok(src.includes("const CACHE_NAME = 'synapsetrace-v8'"), 'SW must use v8 cache');
-  assert.ok(!src.includes("synapsetrace-v7'"), 'SW must not reference v7 cache name');
+  assert.ok(src.includes("const CACHE_NAME = 'synapsetrace-v9'"), 'SW must use v9 cache');
+  assert.ok(!src.includes("synapsetrace-v8'"), 'SW must not reference v8 cache name');
 });
 
 test('CMP: sw.js precaches comparator.js', () => {
@@ -642,12 +642,12 @@ test('CMP: sw.js has no em/en dashes', () => {
   assert.ok(!NO_DASHES.test(src), 'sw.js must not contain em/en dashes');
 });
 
-// ---------- Check script v8 contract ----------
+// ---------- Check script v9 contract ----------
 
-test('CMP: scripts/check.js verifies the v8 contract', () => {
+test('CMP: scripts/check.js verifies the v9 contract', () => {
   const src = readFileSync(join(ROOT, 'scripts', 'check.js'), 'utf8');
-  assert.ok(src.includes('synapsetrace-v8'), 'check.js must verify v8');
-  assert.ok(!src.includes("CACHE_NAME = 'synapsetrace-v7'"), 'check.js must not check for v7');
+  assert.ok(src.includes('synapsetrace-v9'), 'check.js must verify v9');
+  assert.ok(!src.includes("CACHE_NAME = 'synapsetrace-v8'"), 'check.js must not check for v8');
 });
 
 // ---------- Core biophysics files untouched (0 diff) ----------
