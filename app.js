@@ -13,6 +13,7 @@ import {
   AXON_DEFAULTS,
 } from './src/axon.js';
 import { createRescueLab } from './src/rescue-view.js';
+import { createExcitabilityLab } from './src/excitability-view.js';
 import {
   stdpWindow, stdpCurve, simulatePairingProtocol,
   STDP_DEFAULTS,
@@ -316,6 +317,7 @@ function initHH() {
 
   updateAllHHLabels();
   runHH();
+  createExcitabilityLab($('#excitability-lab'));
   initComparatorLab();
 }
 

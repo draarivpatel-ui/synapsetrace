@@ -22,6 +22,30 @@ Pure-JS deterministic RK4 integration of the classic 1952 squid giant axon model
 - Resting potential, AP peak, and spike count readouts
 - Dynamic educational note when TEA block exceeds 80%: explains that full K+ block in the simplified 3-current HH model leaves only the weak leak current to repolarize, which can produce non-physiological voltage plateaus above ENa (50 mV)
 
+### 1b. F-I Curve & Double-Pulse Refractory Explorer (v11)
+
+Open **Patch Clamp** and scroll to the explorer. Press **Just below jump**, then **Just above jump**. The normal membrane goes from a few spikes and silence to steady firing within 0.1 µA/cm². Then drag the pulse interval, or press **Sweep Refractory Curve**.
+
+| Membrane | First single spike (µA/cm²) | Rheobase, repetitive firing (µA/cm²) | Jump at rheobase | Peak rate, 0 to 30 µA/cm² |
+| --- | ---: | ---: | ---: | ---: |
+| Normal squid axon, 6.3 °C | 2.24 | 6.26 | 0 to 50 Hz | 99 Hz |
+| Hyperkalemia, EK -70 mV | 1.04 | 1.79 | 0 to 41 Hz | 103 Hz |
+| Partial TTX, 20% Na+ block | 3.14 | 13.88 | 0 to 61 Hz | 93 Hz |
+
+| Second pulse, onset to onset | Interval |
+| --- | ---: |
+| Absolute refractory period ends | 5.8 ms |
+| An identical 2× pulse fires again | 12.3 ms |
+| Relative refractory period ends | 16.2 ms |
+
+- Each F-I point is a 1000 ms current step from that membrane's own resting voltage. Rate is averaged over the second half, and a train that dies out counts as 0 Hz. Rheobase is refined by bisection to 0.001 µA/cm². This is the threshold for repetitive firing. A single spike needs less current, so the lab reports both.
+- The chart draws the Type II onset as a jump. It never joins the silent and firing branches with a ramp.
+- The high K+ and TTX doses are milder than in the comparator and Case Lab. At EK -60 mV rest is unstable, and at 50% TTX the model never fires repetitively in this range.
+- Both pulses last 0.5 ms and the first is 2× the resting threshold of 13.3 µA/cm². A second spike counts only if voltage climbs above 0 mV and above its value when the pulse ends. This rejects voltage pushed up by the electrode.
+- In the absolute period no tested strength fires a second spike. The lab tries up to 50× and the tests go to 400×. In the relative period the required strength falls from 23× to 1× while spike height recovers from 62% to 100% of the first.
+- Low sodium availability (h) and leftover potassium activation (n) both contribute. The lab shows each gate at the second pulse. These are cold squid axon times, and warm mammalian axons recover much faster.
+- Sweeps run in short slices when the lab first scrolls into view. Sliders, buttons and results work by keyboard. Educational model only, with no dosing or clinical meaning.
+
 ### 2. Myelinated Axon / Saltatory Conduction Simulator
 
 Multi-compartment axon model with Nodes of Ranvier and internodal myelin:
@@ -151,12 +175,14 @@ synapsetrace/
   index.html          Main application page
   app.js              UI logic, plotting, Show me tour, share links, print sheet
   styles.css          Design system (light/dark themes, print layout)
-  sw.js               Service worker for offline PWA (v13)
+  sw.js               Service worker for offline PWA (v14)
   manifest.json       PWA manifest
   .nojekyll           GitHub Pages configuration
   LICENSE             MIT License
   src/
     hh.js             Hodgkin-Huxley RK4 solver
+    excitability.js   F-I sweep, rheobase and refractory analysis (v11)
+    excitability-view.js  Interactive SVG F-I and double-pulse charts (v11)
     axon.js           Myelinated axon / saltatory conduction simulator
     rescue.js         Cable comparisons, spike durations and current probes
     rescue-view.js    Interactive SVG wave, time cursor and gauges
@@ -172,6 +198,7 @@ synapsetrace/
     cases.js          Neurophysiology diagnostic case lab (v9)
   tests/
     hh.test.js        HH solver unit tests
+    excitability.test.js  Rheobase, Type II jump, refractory order and wiring tests
     axon.test.js      Axon simulator unit tests
     rescue.test.js    Case 4 interventions and probe current verification
     stdp.test.js      STDP simulator unit tests
@@ -182,12 +209,12 @@ synapsetrace/
     printsheet.test.js  Print summary builder and disclaimer tests
     accessibility.test.js  WCAG contrast, touch target, and disclaimer regression tests
     myelination.test.js  Myelination lab sweep, SVG, and accessibility tests
-    stdp-window.test.js  STDP window explorer, CSV safety, and v13 parity tests
-    comparator.test.js  Comparator solver parity, threshold bisection, CSV safety, and v13 parity tests
-    cases.test.js     Case lab solver parity, grading, progress, CSV safety, and v13 parity tests
+    stdp-window.test.js  STDP window explorer, CSV safety, and v14 parity tests
+    comparator.test.js  Comparator solver parity, threshold bisection, CSV safety, and v14 parity tests
+    cases.test.js     Case lab solver parity, grading, progress, CSV safety, and v14 parity tests
     docs.test.js       Demo video URL parity and Case 4 narrative regression tests
   scripts/
-    check.js          Syntax, external URL, dash, Math.random, SW v13 verification
+    check.js          Syntax, external URL, dash, Math.random, SW v14 verification
   package.json        npm scripts (test, check)
 ```
 
@@ -214,7 +241,7 @@ npm run check   # Verify syntax, zero external URLs, .nojekyll
 
 ### Test Coverage
 
-- 630 deterministic unit and integration tests across all modules (0 failures)
+- 651 deterministic unit and integration tests across all modules (0 failures)
 - RK4 stability, convergence, and `vtrap` singularity continuity verification
 - Resting potential (~-65 mV) and AP peak (>+25 mV) benchmarks
 - Absolute refractory period measurement
@@ -228,19 +255,24 @@ npm run check   # Verify syntax, zero external URLs, .nojekyll
 - Bi & Poo window parameter validation
 - Canvas DPR idempotency (no height explosion on Retina displays)
 - CSV/JSON export round-trip tests (including live pairing-protocol STDP CSV export)
-- Live takeaway sentence computed from simulation state for all three tabs, Show me CTA rename, and service worker v13 cache contract (precache paths verified on disk, `ignoreSearch`, prefix-scoped cleanup)
+- Live takeaway sentence computed from simulation state for all three tabs, Show me CTA rename, and service worker v14 cache contract (precache paths verified on disk, `ignoreSearch`, prefix-scoped cleanup)
 - URL hash encode/decode round-trip for all three tabs with default and custom values
 - 75+ hostile/malformed hash fuzz inputs (script/SQL/LDAP/XPath/command injection, path traversal, null bytes, format strings, prototype pollution, overlong UTF-8, CRLF injection, XXE, numeric edge cases, structural attacks) all falling back safely
 - Print summary builder structure, configuration/metrics content, disclaimer presence, and no-dash verification for all three experiment types
 - Accessibility regression: footer educational disclaimer, `--border-strong` >= 3.0:1 in both themes (WCAG 1.4.11), range input 44px touch targets with 6px visual track, `.header-right` flex-wrap, button label spans for mobile collapse
 - STDP window explorer: exact match against src/stdp.js at every dt in [-50,+50], causal LTP (dt > 0 => dW > 0), anti-causal LTD (dt < 0 => dW < 0), exponential decay monotonicity (|dW@+5ms| > |dW@+20ms| > |dW@+45ms|), weight clamping on 30-pair accumulation, OWASP CSV formula-injection safety, safe-DOM SVG construction (zero innerHTML), role="slider" keyboard accessibility (ArrowLeft/ArrowRight/Home/End), preset buttons >= 44px, and zero diff in pre-existing core biophysics files & LICENSE
-- Pharmacology & channelopathy comparator (v8, 67 tests): byte-exact trace parity with src/hh.js simulate() for baseline and all 5 perturbed presets, deterministic 20-step bisection stimulus threshold (fires at T, not at T - 0.001; 0 for spontaneous firing; null for full TTX block), exact FWHM interpolation math on synthetic traces, TTX peak/threshold direction, TEA and hypothermia AP broadening, hyperkalemia resting depolarization and hyperexcitability, OWASP CSV formula-injection neutralization, non-clinical disclaimer on screen/print/CSV, safe-DOM SVG (zero innerHTML), preset buttons >= 44px, prefers-reduced-motion honor, beforeprint print-sheet integration, synapsetrace-v13 SW parity, and zero diff in pre-existing core biophysics files & LICENSE
-- Neurophysiology diagnostic case lab (v9, 78 tests): byte-exact trace parity with src/hh.js simulate(), src/axon.js simulateAxon(), and src/stdp.js simulatePairingProtocol() for all 5 cases, biophysics direction verification (TTX blunted peak + elevated threshold, TEA broadened FWHM, hyperkalemia depolarized rest, demyelination block with SF < 1, STDP LTD for dt < 0), grading right/wrong answers with mechanism tags and remediation presets, determinism across repeated calls, zero NaN/Infinity in all trace/clue/chart outputs, progress/mastery tracking with attempt accumulation and best-score retention, OWASP CSV formula-injection neutralization, non-clinical disclaimer on screen and CSV, safe-DOM SVG (zero innerHTML), case pills and choice buttons >= 44px, prefers-reduced-motion honor, workbench target slider parity with simOptions, synapsetrace-v13 SW parity, and zero diff in pre-existing core biophysics files & LICENSE
+- Pharmacology & channelopathy comparator (v8, 67 tests): byte-exact trace parity with src/hh.js simulate() for baseline and all 5 perturbed presets, deterministic 20-step bisection stimulus threshold (fires at T, not at T - 0.001; 0 for spontaneous firing; null for full TTX block), exact FWHM interpolation math on synthetic traces, TTX peak/threshold direction, TEA and hypothermia AP broadening, hyperkalemia resting depolarization and hyperexcitability, OWASP CSV formula-injection neutralization, non-clinical disclaimer on screen/print/CSV, safe-DOM SVG (zero innerHTML), preset buttons >= 44px, prefers-reduced-motion honor, beforeprint print-sheet integration, synapsetrace-v14 SW parity, and zero diff in pre-existing core biophysics files & LICENSE
+- Neurophysiology diagnostic case lab (v9, 78 tests): byte-exact trace parity with src/hh.js simulate(), src/axon.js simulateAxon(), and src/stdp.js simulatePairingProtocol() for all 5 cases, biophysics direction verification (TTX blunted peak + elevated threshold, TEA broadened FWHM, hyperkalemia depolarized rest, demyelination block with SF < 1, STDP LTD for dt < 0), grading right/wrong answers with mechanism tags and remediation presets, determinism across repeated calls, zero NaN/Infinity in all trace/clue/chart outputs, progress/mastery tracking with attempt accumulation and best-score retention, OWASP CSV formula-injection neutralization, non-clinical disclaimer on screen and CSV, safe-DOM SVG (zero innerHTML), case pills and choice buttons >= 44px, prefers-reduced-motion honor, workbench target slider parity with simOptions, synapsetrace-v14 SW parity, and zero diff in pre-existing core biophysics files & LICENSE
+- F-I and refractory explorer (21 tests) covers rheobase, the Type II jump, TTX and high K+ shifts, time step and duration convergence, exact parity with simulateTwoPulses(), absolute before relative ordering, rejection of electrode-driven voltage, markup, contrast and offline assets.
 - Rescue lab (10 tests) covers exact SF, firing sets, duration, Q10 control, current replay against solver charge, geometry changes and offline assets.
 - Cross-module determinism verification
 - P2-1 regression: zero non-clearing innerHTML assignments across app.js and all src/*.js (only innerHTML = '' clearing allowed)
 - P1-2 benchmark: simulatePairingProtocol({pairingDt:10, numPairings:60, wInitial:0.5}).totalChange matches +0.166592 within 1e-5
 - Documentation regression (tests/docs.test.js, 9 tests): demo video URL parity (live voiced film referenced in README and DEVPOST pack, superseded video id absent), Case 4 narrative honesty (no copy contradicted by the live activated-node pattern [0,5,6,7,8,9,10] with min SF 0.819), live takeaway block sentence reporting, and zero diff in core biophysics solver files & LICENSE
+
+### F-I and refractory explorer browser verification (SW cache v14)
+
+Headless Chromium passed 1280x800 and 390x844 in light and dark themes, with reduced motion on in the 390x844 dark run. Checks covered both automatic sweeps, both sweep buttons, all three membranes just below and just above their jumps, keyboard control of both sliders, clicking the F-I chart, ten pulse intervals at both strengths, the Case 4 rescue values (0.819 to 0.860 and 0.738), all four tabs and an offline reload. Each run had 0 px horizontal overflow, zero console or page errors, zero external requests, no clipped chart text and no explorer controls below 44 px in either dimension.
 
 ### Rescue lab browser verification (SW cache v13)
 

@@ -150,6 +150,76 @@
               <canvas id="hh-plot-v" class="plot-canvas" height="280"></canvas>
             </div>
 
+            <section class="plot-card excite" id="excitability-lab" aria-labelledby="ex-title">
+              <div class="plot-header">
+                <h3 id="ex-title">Patch-Clamp F-I Curve &amp; Double-Pulse Refractory Explorer</h3>
+              </div>
+
+              <div class="ex-head">
+                <h4>Frequency-Current Curve</h4>
+                <button class="btn btn-primary" id="ex-fi-run">Run F-I Sweep</button>
+              </div>
+              <div class="ex-options ex-membranes" role="group" aria-label="Membrane to highlight">
+                <button class="btn" data-membrane="normal" aria-pressed="true"><i class="ex-normal"></i>Normal <small>Squid, 6.3 °C</small></button>
+                <button class="btn" data-membrane="potassium" aria-pressed="false"><i class="ex-potassium"></i>Hyperkalemia <small>EK -70 mV</small></button>
+                <button class="btn" data-membrane="ttx" aria-pressed="false"><i class="ex-ttx"></i>Partial TTX <small>20% Na+ block</small></button>
+              </div>
+              <p class="ex-status" id="ex-fi-status" role="status"></p>
+              <svg id="ex-fi" class="ex-chart" role="img" aria-label="Firing rate against injected current for three membranes. Values are in the table below."></svg>
+              <div class="ex-slider">
+                <label for="ex-current">Injected current <output id="ex-current-value" for="ex-current"></output></label>
+                <input type="range" id="ex-current" min="0" max="30" step="0.1" value="6.3">
+              </div>
+              <div class="ex-row">
+                <button class="btn btn-secondary" id="ex-below" disabled>Just below jump</button>
+                <button class="btn btn-secondary" id="ex-above" disabled>Just above jump</button>
+                <strong id="ex-fi-state"></strong>
+              </div>
+              <svg id="ex-fi-trace" class="ex-chart" role="img" aria-label="Voltage of the highlighted membrane at the selected current"></svg>
+              <table class="ex-table">
+                <thead><tr><th scope="col">Computed value</th><th scope="col">Normal</th><th scope="col">High K+</th><th scope="col">TTX</th></tr></thead>
+                <tbody>
+                  <tr><th scope="row">Rheobase, repetitive firing (µA/cm²)</th><td id="ex-rheobase-normal">--</td><td id="ex-rheobase-potassium">--</td><td id="ex-rheobase-ttx">--</td></tr>
+                  <tr><th scope="row">First single spike (µA/cm²)</th><td id="ex-first-normal">--</td><td id="ex-first-potassium">--</td><td id="ex-first-ttx">--</td></tr>
+                  <tr><th scope="row">Jump at rheobase</th><td id="ex-jump-normal">--</td><td id="ex-jump-potassium">--</td><td id="ex-jump-ttx">--</td></tr>
+                  <tr><th scope="row">Peak rate, 0 to 30 µA/cm²</th><td id="ex-peak-normal">--</td><td id="ex-peak-potassium">--</td><td id="ex-peak-ttx">--</td></tr>
+                  <tr><th scope="row">Rate at selected current</th><td id="ex-now-normal">--</td><td id="ex-now-potassium">--</td><td id="ex-now-ttx">--</td></tr>
+                </tbody>
+              </table>
+
+              <div class="ex-head ex-second">
+                <h4>Double-Pulse Refractory Period</h4>
+                <button class="btn btn-primary" id="ex-pair-run">Sweep Refractory Curve</button>
+              </div>
+              <div class="ex-options" role="group" aria-label="Second pulse strength">
+                <button class="btn" data-strength="strong" aria-pressed="true"><i class="ex-strong"></i>Stronger <small>Sized to interval</small></button>
+                <button class="btn" data-strength="same" aria-pressed="false"><i class="ex-same"></i>Same again <small>2× threshold</small></button>
+              </div>
+              <div class="ex-slider">
+                <label for="ex-interval">Interval between pulses <output id="ex-interval-value" for="ex-interval"></output></label>
+                <input type="range" id="ex-interval" min="2" max="20" step="0.1" value="8">
+              </div>
+              <svg id="ex-pair-trace" class="ex-chart" role="img" aria-label="Voltage and sodium availability gate during both pulses"></svg>
+              <dl class="ex-facts">
+                <div><dt>State</dt><dd><span id="ex-phase" class="ex-phase"></span></dd></div>
+                <div><dt>Second spike</dt><dd id="ex-height"></dd></div>
+                <div><dt>Pulse needed</dt><dd id="ex-need"></dd></div>
+                <div><dt>Pulse shown</dt><dd id="ex-used"></dd></div>
+                <div><dt>Gates at pulse 2</dt><dd id="ex-gates"></dd></div>
+              </dl>
+              <p class="ex-status" id="ex-pair-status" role="status"></p>
+              <svg id="ex-pair" class="ex-chart" role="img" aria-label="Second spike height against pulse interval, with absolute and relative refractory periods marked"></svg>
+
+              <details>
+                <summary>How these numbers are measured</summary>
+                <p>Each F-I point is a 1000 ms current step from that membrane's own resting voltage. Rate is averaged over the second half, and a train that dies out counts as 0 Hz. A weak step can trigger one spike and then nothing, so the first spike and repetitive firing have separate thresholds. The jump straight to a high rate is Type II excitability.</p>
+                <p>The doses here are milder than in the comparator below and the Case Lab. At EK -60 mV rest is unstable and a tiny nudge starts firing with no input. At 50% TTX the model never fires repetitively in this range. Neither has a rheobase to mark.</p>
+                <p>Both pulses last 0.5 ms and intervals run from onset to onset. The first is 2× the resting threshold. A second spike counts only if voltage climbs above 0 mV and above its value when the pulse ends, so voltage pushed up by the electrode does not count. In the absolute period, no tested strength up to 50× works. In the relative period, a spike needs more current than at rest.</p>
+                <p>Two gates cause this. Sodium channels are still inactivated (low h) and potassium channels are still open (high n). These are cold squid axon times. Warm mammalian axons recover much faster.</p>
+              </details>
+              <p>Educational Hodgkin-Huxley model. Not for clinical or diagnostic use, and block percentages are not doses.</p>
+            </section>
+
             <div class="plot-card">
               <div class="plot-header">
                 <h3>Gating Variables</h3>
