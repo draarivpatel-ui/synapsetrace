@@ -5,7 +5,7 @@
  * (3) .nojekyll exists and is 0 bytes, (4) no home directory paths in docs,
  * (5) zero em/en dashes across all source and doc files,
  * (6) zero unseeded Math.random() calls,
- * (7) service worker v14 prefix-scope contract.
+ * (7) service worker v15 prefix-scope contract.
  * Exit code 0 = all checks pass, 1 = failure.
  */
 
@@ -222,18 +222,18 @@ for (const file of randomFiles) {
 }
 if (randomFree) ok('No unseeded Math.random() in runtime code');
 
-// ---------- Check 7: Service worker v14 contract ----------
-console.log('\n[7/7] Service worker v14 contract check');
+// ---------- Check 7: Service worker v15 contract ----------
+console.log('\n[7/7] Service worker v15 contract check');
 const swPath = join(ROOT, 'sw.js');
 if (!existsSync(swPath)) {
   error('sw.js is missing');
 } else {
   const swSrc = readFileSync(swPath, 'utf-8');
 
-  if (swSrc.includes("const CACHE_NAME = 'synapsetrace-v14'")) {
-    ok('CACHE_NAME is synapsetrace-v14');
+  if (swSrc.includes("const CACHE_NAME = 'synapsetrace-v15'")) {
+    ok('CACHE_NAME is synapsetrace-v15');
   } else {
-    error('CACHE_NAME must be synapsetrace-v14');
+    error('CACHE_NAME must be synapsetrace-v15');
   }
 
   if (swSrc.includes("k.startsWith('synapsetrace-') && k !== CACHE_NAME")) {

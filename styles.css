@@ -493,33 +493,28 @@ input[type="range"]::-moz-range-thumb {
 .footer-small { font-size: 0.6875rem; margin-top: 4px; }
 
 /* ---------- Demo Overlay ---------- */
-.demo-overlay {
-  position: fixed;
-  inset: 0;
-  z-index: 1000;
-  display: flex;
-  align-items: flex-end;
-  justify-content: center;
-  padding: 24px;
-  pointer-events: none;
-}
+/* No box of its own, so the highlight can sit between backdrop and card. */
+.demo-overlay { display: contents; }
 .demo-overlay[hidden] { display: none; }
 
 .demo-backdrop {
-  position: absolute;
+  position: fixed;
   inset: 0;
+  z-index: 1000;
   background: rgba(0,0,0,0.4);
   pointer-events: auto;
 }
 
 .demo-tooltip {
-  position: relative;
+  position: fixed;
+  z-index: 1002;
+  inset: auto 24px 24px;
+  margin: 0 auto;
   background: var(--bg-elevated);
   border: 1px solid var(--border-strong);
   border-radius: var(--radius);
   padding: 24px;
   max-width: 480px;
-  width: 100%;
   box-shadow: var(--shadow-md), 0 20px 40px rgba(0,0,0,0.15);
   pointer-events: auto;
   animation: slideUp 0.25s ease;
@@ -586,6 +581,7 @@ input[type="range"]::-moz-range-thumb {
 }
 
 .demo-highlight {
+  scroll-margin: 130px 0 24px;
   position: relative;
   z-index: 1001;
   outline: 3px solid var(--accent);
@@ -617,7 +613,9 @@ input[type="range"]::-moz-range-thumb {
 @media (max-width: 390px) {
   .header { padding: 10px 12px; gap: 8px; }
   .header-right .btn span { display: none; }
+  .header-right #demo-btn span { display: inline; }
   .header-right .btn { min-width: 44px; padding: 8px 10px; }
+  #case-export-csv { white-space: normal; }
   .tabs { padding: 8px 8px 0; gap: 2px; }
   .tab { padding: 8px 8px; font-size: 0.75rem; gap: 5px; min-height: 44px; }
   .tab svg { width: 15px; height: 15px; flex-shrink: 0; }
@@ -626,8 +624,7 @@ input[type="range"]::-moz-range-thumb {
   .plot-card { padding: 12px; }
   .controls { padding: 16px; }
   .stats-row { grid-template-columns: repeat(2, 1fr); }
-  .demo-overlay { padding: 12px; }
-  .demo-tooltip { padding: 16px; }
+  .demo-tooltip { padding: 16px; inset: auto 12px 12px; }
   .footer { padding: 12px; font-size: 0.6875rem; }
 }
 

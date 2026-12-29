@@ -113,14 +113,14 @@
 
             <div class="control-group">
               <label class="control-label" for="hh-ttx">
-                TTX (Na<sup>+</sup> block) <span class="control-value" id="hh-ttx-val">0%</span>
+                <span>TTX (Na<sup>+</sup> block)</span> <span class="control-value" id="hh-ttx-val">0%</span>
               </label>
               <input type="range" id="hh-ttx" min="0" max="100" step="1" value="0">
             </div>
 
             <div class="control-group">
               <label class="control-label" for="hh-tea">
-                TEA (K<sup>+</sup> block) <span class="control-value" id="hh-tea-val">0%</span>
+                <span>TEA (K<sup>+</sup> block)</span> <span class="control-value" id="hh-tea-val">0%</span>
               </label>
               <input type="range" id="hh-tea" min="0" max="100" step="1" value="0">
             </div>
@@ -143,8 +143,8 @@
                 <h3>Membrane Potential</h3>
                 <div class="plot-legend">
                   <span class="legend-item"><span class="legend-swatch" style="background:var(--plot-v)"></span>V (mV)</span>
-                  <span class="legend-item"><span class="legend-swatch" style="background:var(--plot-ina)"></span>I<sub>Na</sub></span>
-                  <span class="legend-item"><span class="legend-swatch" style="background:var(--plot-ik)"></span>I<sub>K</sub></span>
+                  <span class="legend-item"><span class="legend-swatch" style="background:var(--plot-ina)"></span><span>I<sub>Na</sub></span></span>
+                  <span class="legend-item"><span class="legend-swatch" style="background:var(--plot-ik)"></span><span>I<sub>K</sub></span></span>
                 </div>
               </div>
               <canvas id="hh-plot-v" class="plot-canvas" height="280"></canvas>

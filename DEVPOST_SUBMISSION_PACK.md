@@ -73,7 +73,7 @@ A built-in 6-step Show me tour walks judges through key experiments. Click "Show
 
 - **651 deterministic tests** passing with 0 failures (`npm test`) and 7/7 automated verification checks (`npm run check`)
 - **Zero external runtime dependencies**: No CDNs, no Google Fonts, no external JS/CSS. Fully self-contained.
-- **PWA ready**: Service worker v14 (cache synapsetrace-v14) enables offline use with prefix-scoped cache cleanup and `ignoreSearch`. Installable on mobile and desktop.
+- **PWA ready**: Service worker v15 (cache synapsetrace-v15) enables offline use with prefix-scoped cache cleanup and `ignoreSearch`. Installable on mobile and desktop.
 - **Responsive design**: Works on mobile and desktop. Verified 0px overflow at 320px, 390px, and 1280px via real headless Chromium CDP across 6 viewport/theme combinations (v9.2 release, SW cache v11).
 - **WCAG AA accessible**: All text contrast >= 4.5:1 in both light and dark modes. All touch targets >= 44x44px at 320px and 390px. Verified via headless Chromium CDP across 6 viewport/theme combinations (320x700, 390x844, 1280x800, each in light and dark).
 - **Clean code**: Modular ES modules, comprehensive test coverage, automated check script.
@@ -99,7 +99,7 @@ A built-in 6-step Show me tour walks judges through key experiments. Click "Show
 ```
 Run with:
 npm test        # 651 deterministic unit and integration tests (0 failures)
-npm run check   # 7/7 checks: syntax, external URL, .nojekyll, paths, dashes, Math.random, SW v14
+npm run check   # 7/7 checks: syntax, external URL, .nojekyll, paths, dashes, Math.random, SW v15
 ```
 
 Test files:
@@ -115,9 +115,9 @@ Test files:
 - tests/printsheet.test.js: Print summary builder and disclaimer tests
 - tests/accessibility.test.js: WCAG contrast, touch target, and disclaimer regression tests
 - tests/myelination.test.js: Myelination lab sweep, SVG, and accessibility tests
-- tests/stdp-window.test.js: STDP window explorer, CSV safety, and v14 parity tests
-- tests/comparator.test.js: Comparator solver parity, bisection threshold, FWHM math, CSV safety, and v14 parity tests (67 tests)
-- tests/cases.test.js: Case lab solver parity, grading, progress, CSV safety, and v14 parity tests (78 tests)
+- tests/stdp-window.test.js: STDP window explorer, CSV safety, and v15 parity tests
+- tests/comparator.test.js: Comparator solver parity, bisection threshold, FWHM math, CSV safety, and v15 parity tests (67 tests)
+- tests/cases.test.js: Case lab solver parity, grading, progress, CSV safety, and v15 parity tests (78 tests)
 - tests/docs.test.js: Demo video URL parity and Case 4 narrative regression tests (9 tests)
 
 ## AI-Assisted Development Disclosure

@@ -2063,7 +2063,11 @@ function showDemoStep(index) {
   if (step.highlight) {
     setTimeout(() => {
       const el = document.querySelector(step.highlight);
-      if (el) el.classList.add('demo-highlight');
+      if (!el) return;
+      el.classList.add('demo-highlight');
+      // Keep the described plot on screen: narrow layouts stack it below the controls.
+      const narrow = window.matchMedia('(max-width: 768px)').matches;
+      el.scrollIntoView({ block: narrow ? 'start' : 'nearest' });
     }, 200);
   }
 }

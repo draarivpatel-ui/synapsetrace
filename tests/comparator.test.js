@@ -5,7 +5,7 @@
  * preset definitions, OWASP CSV formula-injection neutralization,
  * non-clinical educational boundary, safe-DOM SVG construction (no
  * innerHTML), >= 44px preset buttons, prefers-reduced-motion honor,
- * beforeprint print-sheet integration, synapsetrace-v14 SW parity,
+ * beforeprint print-sheet integration, synapsetrace-v15 SW parity,
  * zero diff in pre-existing core biophysics files & LICENSE, and zero
  * em/en dashes.
  */
@@ -617,11 +617,11 @@ test('CMP: printsheet.js generatedBy says v9.2', () => {
   assert.ok(!src.includes('SynapseTrace v10'), 'printsheet.js must not reference v10');
 });
 
-// ---------- Service worker v14 parity ----------
+// ---------- Service worker v15 parity ----------
 
-test('CMP: sw.js cache name is synapsetrace-v14', () => {
+test('CMP: sw.js cache name is synapsetrace-v15', () => {
   const src = readFileSync(join(ROOT, 'sw.js'), 'utf8');
-  assert.ok(src.includes("const CACHE_NAME = 'synapsetrace-v14'"), 'SW must use v14 cache');
+  assert.ok(src.includes("const CACHE_NAME = 'synapsetrace-v15'"), 'SW must use v15 cache');
   assert.ok(!src.includes("synapsetrace-v9'"), 'SW must not reference v9 cache name');
 });
 
@@ -642,11 +642,11 @@ test('CMP: sw.js has no em/en dashes', () => {
   assert.ok(!NO_DASHES.test(src), 'sw.js must not contain em/en dashes');
 });
 
-// ---------- Check script v14 contract ----------
+// ---------- Check script v15 contract ----------
 
-test('CMP: scripts/check.js verifies the v14 contract', () => {
+test('CMP: scripts/check.js verifies the v15 contract', () => {
   const src = readFileSync(join(ROOT, 'scripts', 'check.js'), 'utf8');
-  assert.ok(src.includes('synapsetrace-v14'), 'check.js must verify v14');
+  assert.ok(src.includes('synapsetrace-v15'), 'check.js must verify v15');
   assert.ok(!src.includes("CACHE_NAME = 'synapsetrace-v9'"), 'check.js must not check for v9');
 });
 
