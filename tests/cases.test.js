@@ -5,7 +5,7 @@
  * answers, determinism, zero NaN/Infinity in all outputs, OWASP CSV
  * formula-injection neutralization, progress/mastery tracking,
  * safe-DOM SVG construction (no innerHTML), >= 44px touch targets,
- * non-clinical educational boundary, synapsetrace-v12 SW parity,
+ * non-clinical educational boundary, synapsetrace-v13 SW parity,
  * zero diff in pre-existing core biophysics files & LICENSE, and
  * zero em/en dashes.
  */
@@ -747,11 +747,11 @@ test('CASE: app.js has no em/en dashes', () => {
   assert.ok(!NO_DASHES.test(src), 'app.js must not contain em/en dashes');
 });
 
-// ---------- Service worker v12 parity ----------
+// ---------- Service worker v13 parity ----------
 
-test('CASE: sw.js cache name is synapsetrace-v12', () => {
+test('CASE: sw.js cache name is synapsetrace-v13', () => {
   const src = readFileSync(join(ROOT, 'sw.js'), 'utf8');
-  assert.ok(src.includes("const CACHE_NAME = 'synapsetrace-v12'"), 'SW must use v12 cache');
+  assert.ok(src.includes("const CACHE_NAME = 'synapsetrace-v13'"), 'SW must use v13 cache');
   assert.ok(!src.includes("synapsetrace-v9'"), 'SW must not reference v9 cache name');
 });
 
@@ -772,11 +772,11 @@ test('CASE: sw.js has no em/en dashes', () => {
   assert.ok(!NO_DASHES.test(src), 'sw.js must not contain em/en dashes');
 });
 
-// ---------- Check script v12 contract ----------
+// ---------- Check script v13 contract ----------
 
-test('CASE: scripts/check.js verifies the v12 contract', () => {
+test('CASE: scripts/check.js verifies the v13 contract', () => {
   const src = readFileSync(join(ROOT, 'scripts', 'check.js'), 'utf8');
-  assert.ok(src.includes('synapsetrace-v12'), 'check.js must verify v12');
+  assert.ok(src.includes('synapsetrace-v13'), 'check.js must verify v13');
   assert.ok(!src.includes("CACHE_NAME = 'synapsetrace-v9'"), 'check.js must not check for v9');
 });
 

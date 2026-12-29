@@ -1,5 +1,5 @@
-/* SynapseTrace Service Worker - Offline-first PWA (v12) */
-const CACHE_NAME = 'synapsetrace-v12';
+/* SynapseTrace Service Worker - Offline-first PWA (v13) */
+const CACHE_NAME = 'synapsetrace-v13';
 const ASSETS = [
   './',
   './index.html',
@@ -8,6 +8,8 @@ const ASSETS = [
   './manifest.json',
   './src/hh.js',
   './src/axon.js',
+  './src/rescue.js',
+  './src/rescue-view.js',
   './src/stdp.js',
   './src/export.js',
   './src/takeaway.js',

@@ -274,6 +274,69 @@
           </aside>
 
           <div class="plots">
+            <section class="plot-card rescue" id="rescue-lab" aria-labelledby="rescue-title">
+              <div class="plot-header">
+                <h3 id="rescue-title">Live Saltatory Wave &amp; Therapeutic Rescue Lab</h3>
+                <button class="btn btn-ghost" id="rescue-case">Load Case 4</button>
+              </div>
+              <div class="rescue-modes" role="group" aria-label="Compare with current axon">
+                <button class="btn" data-preset="baseline">Baseline <small>Current axon</small></button>
+                <button class="btn" data-preset="4ap">4-AP <small>40% less gK</small></button>
+                <button class="btn" data-preset="heat">Uhthoff <small>Heat +2.0 °C</small></button>
+              </div>
+              <div class="rescue-result" role="status" aria-atomic="true">
+                <strong id="rescue-sf"></strong>
+                <span id="rescue-count"></span>
+                <span id="rescue-change"></span>
+              </div>
+              <div class="rescue-strip" role="group" aria-label="Select a node of Ranvier"></div>
+              <template id="rescue-node">
+                <button class="rescue-node">
+                  <b></b>
+                  <svg width="100%" height="36" aria-hidden="true">
+                    <rect x="-10%" width="60%" rx="5" />
+                    <rect x="50%" width="60%" rx="5" />
+                    <circle cx="50%" cy="18" r="10" />
+                  </svg>
+                  <span></span>
+                </button>
+              </template>
+              <div class="rescue-key">
+                <span><i></i> Rest</span><span><i></i> 0 mV</span><span><i></i> Peak</span>
+                <span>× Block</span><span>Peak values in mV</span>
+              </div>
+              <div class="rescue-playback">
+                <button class="btn btn-primary" id="rescue-play">Play</button>
+                <div class="rescue-track">
+                  <svg viewBox="0 0 1000 140" preserveAspectRatio="none" aria-hidden="true">
+                    <line x2="1000" y1="55" y2="55" stroke-dasharray="4 4" />
+                    <polyline fill="none" />
+                    <line id="rescue-cursor" y2="140" />
+                  </svg>
+                  <input type="range" id="rescue-time" min="0" aria-label="Wave time in milliseconds">
+                </div>
+                <span id="rescue-clock"></span>
+              </div>
+              <div class="rescue-probe">
+                <div>
+                  <strong id="rescue-voltage"></strong>
+                  <span id="rescue-width"></span>
+                </div>
+                <button class="btn btn-secondary" id="rescue-peak">Go to peak</button>
+                <div class="rescue-currents">
+                  <div>I<sub>Na</sub> <span id="rescue-na"></span><div class="rescue-meter"><i></i></div></div>
+                  <div>I<sub>K</sub> <span id="rescue-k"></span><div class="rescue-meter"><i></i></div></div>
+                </div>
+              </div>
+              <details>
+                <summary>How to read the wave</summary>
+                <p>Select a node to probe its voltage trace. Playback slows near the spike. Thin sheaths mark myelin loss. A × marks a node that never exceeds 0 mV. Safety factor (SF) is the minimum downstream charge ratio. Below 1, at least one downstream node misses threshold.</p>
+                <p>Gauges share a scale using the largest absolute current density at the selected node across baseline and the active run. Other plots, exports and shared links retain baseline settings.</p>
+                <p>4-Aminopyridine (dalfampridine) blocks K+ channels. Lower outward current can broaden a spike and help the next node fire. Warming speeds all gates, including Na+ inactivation and K+ activation, which can shorten the spike and worsen block in demyelinated axons.</p>
+              </details>
+              <p>Educational Hodgkin-Huxley cable model with nodal conductance and Q10 scaling. No clinical predictions or dosing guidance.</p>
+            </section>
+
             <div class="plot-card">
               <div class="plot-header">
                 <h3>Saltatory Conduction: Node Voltages</h3>

@@ -12,6 +12,7 @@ import {
   simulateAxon, demyelinationSweep, computeSafetyFactor,
   AXON_DEFAULTS,
 } from './src/axon.js';
+import { createRescueLab } from './src/rescue-view.js';
 import {
   stdpWindow, stdpCurve, simulatePairingProtocol,
   STDP_DEFAULTS,
@@ -113,6 +114,7 @@ function initTabs() {
   $$('.tab').forEach((tab) => {
     tab.addEventListener('click', () => {
       const target = tab.dataset.tab;
+      if (target !== 'axon') rescueLab.pause();
       state.activeTab = target;
 
       $$('.tab').forEach((t) => {
@@ -489,6 +491,7 @@ function exportHHJSON() {
 
 // ---------- Axon Tab ----------
 let sweepTimer = null;
+let rescueLab;
 
 function syncAxonLesionBounds() {
   const numNodes = parseInt($('#axon-nodes').value, 10);
@@ -521,6 +524,10 @@ function invalidateAxonSweep(rerunIfVisible = true) {
 }
 
 function initAxon() {
+  rescueLab = createRescueLab($('#rescue-lab'));
+  $('#rescue-case').addEventListener('click', () => {
+    loadAxonCase(getCase('focal-demyelination').workbench);
+  });
   const sliders = ['axon-nodes', 'axon-internode', 'axon-diameter', 'axon-myelin', 'axon-demy-start', 'axon-demy-extent'];
   const sweepAffecting = new Set(['axon-nodes', 'axon-internode', 'axon-diameter', 'axon-demy-start', 'axon-demy-extent']);
 
@@ -585,6 +592,7 @@ function runAxon() {
   const params = getAxonParams();
   const result = simulateAxon(params);
   state.axonResult = result;
+  rescueLab.setBaseline(result);
   plotAxon(result);
   updateAxonStats(result);
   updateTakeaway();
@@ -1490,6 +1498,17 @@ function answerCase(choiceId) {
   renderCaseLab();
 }
 
+function loadAxonCase(wb) {
+  $('#axon-nodes').value = wb.sliders['axon-nodes'];
+  syncAxonLesionBounds();
+  for (const [id, value] of Object.entries(wb.sliders)) {
+    document.getElementById(id).value = value;
+  }
+  updateAllAxonLabels();
+  runAxon();
+  invalidateAxonSweep(true);
+}
+
 /**
  * Jump to the workbench tab with the case's exact parameters loaded.
  */
@@ -1513,14 +1532,9 @@ function inspectCaseInWorkbench() {
       runComparatorLab();
     }
   } else if (wb.tab === 'axon') {
-    for (const [sliderId, value] of Object.entries(wb.sliders)) {
-      const el = document.getElementById(sliderId);
-      if (el) el.value = String(value);
-    }
-    syncAxonLesionBounds();
-    updateAllAxonLabels();
-    runAxon();
-    invalidateAxonSweep(true);
+    loadAxonCase(wb);
+    $('#rescue-play').focus();
+    $('#rescue-lab').scrollIntoView({ block: 'start' });
   } else if (wb.tab === 'stdp') {
     for (const [sliderId, value] of Object.entries(wb.sliders)) {
       const el = document.getElementById(sliderId);

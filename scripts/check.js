@@ -2,10 +2,10 @@
 /**
  * SynapseTrace Check Script
  * Verifies: (1) JS syntax of all source files, (2) zero external runtime URLs,
- * (3) .nojekyll exists and is 0 bytes, (4) no /Users/ paths in docs,
+ * (3) .nojekyll exists and is 0 bytes, (4) no home directory paths in docs,
  * (5) zero em/en dashes across all source and doc files,
  * (6) zero unseeded Math.random() calls,
- * (7) service worker v12 prefix-scope contract.
+ * (7) service worker v13 prefix-scope contract.
  * Exit code 0 = all checks pass, 1 = failure.
  */
 
@@ -145,7 +145,7 @@ if (!existsSync(nojekyllPath)) {
   }
 }
 
-// ---------- Check 4: No /Users/ paths in docs ----------
+// ---------- Check 4: No home directory paths in docs ----------
 console.log('\n[4/7] Absolute path check in docs');
 const docFiles = [
   join(ROOT, 'README.md'),
@@ -155,8 +155,8 @@ const docFiles = [
 for (const file of docFiles) {
   const rel = relative(ROOT, file);
   const content = readFileSync(file, 'utf-8');
-  if (content.includes('/Users/')) {
-    error(`${rel}: contains absolute /Users/ path`);
+  if (/\/Users\//.test(content)) {
+    error(`${rel}: contains absolute home directory path`);
   } else {
     ok(`${rel}: no absolute paths`);
   }
@@ -222,18 +222,18 @@ for (const file of randomFiles) {
 }
 if (randomFree) ok('No unseeded Math.random() in runtime code');
 
-// ---------- Check 7: Service worker v12 contract ----------
-console.log('\n[7/7] Service worker v12 contract check');
+// ---------- Check 7: Service worker v13 contract ----------
+console.log('\n[7/7] Service worker v13 contract check');
 const swPath = join(ROOT, 'sw.js');
 if (!existsSync(swPath)) {
   error('sw.js is missing');
 } else {
   const swSrc = readFileSync(swPath, 'utf-8');
 
-  if (swSrc.includes("const CACHE_NAME = 'synapsetrace-v12'")) {
-    ok('CACHE_NAME is synapsetrace-v12');
+  if (swSrc.includes("const CACHE_NAME = 'synapsetrace-v13'")) {
+    ok('CACHE_NAME is synapsetrace-v13');
   } else {
-    error('CACHE_NAME must be synapsetrace-v12');
+    error('CACHE_NAME must be synapsetrace-v13');
   }
 
   if (swSrc.includes("k.startsWith('synapsetrace-') && k !== CACHE_NAME")) {

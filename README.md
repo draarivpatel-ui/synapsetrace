@@ -37,6 +37,22 @@ Multi-compartment axon model with Nodes of Ranvier and internodal myelin:
   `SF_i = (Q_cap,i + Q_ion,supra,i) / Q_thr,i`, where `Q_thr,i = C_i * (V_AP - V_rest)` is the capacitive charge required to reach `V_AP = 0 mV`, `Q_cap,i = C_i * max(0, V_peak,i - V_rest)` is peak capacitive charge, and `Q_ion,supra,i` is the trapezoidal integral of net inward ionic current `max(0, -I_Na - I_K - I_L)` while `V_i(t) > V_AP`. Whole-axon SF is `min_{i > 0} SF_i`, satisfying `SF_i >= 1.0` if and only if node `i` fires (`SF < 1.0` on conduction block and passive zero-channel controls).
 - Node-by-node voltage traces, space-time heatmap visualization, and live demyelination sweep (CV and Safety Factor vs myelin integrity)
 
+### 2b. Live Saltatory Wave & Therapeutic Rescue Lab
+
+Open **Myelinated Axon**, choose **Load Case 4**, then **Play**. Select node 4 and use **Go to peak**. Try **4-AP**, then **Uhthoff**. Switching presets holds the time cursor fixed so you can compare the same sample. Use the arrow keys to step by 0.005 ms or Home and End to reach the ends of the 5 ms recording.
+
+| Case 4 run | Minimum SF | Change in SF | Nodes exceeding 0 mV | Node 4 peak | Node 10 time above 0 mV |
+| --- | ---: | ---: | --- | ---: | ---: |
+| Baseline at 37 °C | 0.819 | 0 | 0, 5, 6, 7, 8, 9, 10 | -3.24 mV | 0.084 ms |
+| 4-AP model | 0.860 | +0.041 | 0, 4, 5, 6, 7, 8, 9, 10 | +1.31 mV | 0.103 ms |
+| Uhthoff model at 39 °C | 0.738 | -0.081 | 6, 7, 8, 9, 10 | -9.73 mV | 0.067 ms |
+
+Node 4 recovers with 4-AP, while nodes 1 through 3 still miss threshold. Under heat, even the stimulated node misses 0 mV, yet distal nodes still fire. A crossing measures local voltage. It does not prove uninterrupted conduction.
+
+- Each comparison runs the same coupled cable from the current workbench geometry. The 4-AP preset scales maximal nodal potassium conductance from 80 to 48 mS/cm². The solver rebalances the nodal leak reversal at rest. The heat preset multiplies all gate rates by an additional `3^(2/10)`, including sodium inactivation and potassium activation.
+- Each circle reads a solver voltage. The gauges replay the selected node's RK4 gates using each recorded voltage after axial coupling. Signed current densities share a scale across the baseline and selected run. The spike duration uses interpolated crossings of 0 mV. Playback slows around the pulse and starts only on request.
+- Axon controls reset the comparison. Workbench plots, shared links, print and exports keep their baseline meaning. This educational model does not map a conductance change to a drug dose or predict a person's response.
+
 ### 3. STDP Plasticity Simulator
 
 Spike-Timing-Dependent Plasticity based on Bi & Poo (1998):
@@ -122,11 +138,11 @@ A Print Lab Sheet button triggers a clean `@media print` layout that summarizes 
 
 - Zero external runtime dependencies (no CDNs, no Google Fonts, no external JS/CSS)
 - Pure JavaScript ES modules
-- HTML5 Canvas for all plots
+- HTML5 Canvas and SVG for plots
 - Service worker for offline PWA support
 - Responsive design (desktop and mobile)
 - Light and dark themes
-- CSV and JSON export for all simulation data
+- CSV and JSON export for baseline workbench data
 
 ## Project Structure
 
@@ -135,13 +151,15 @@ synapsetrace/
   index.html          Main application page
   app.js              UI logic, plotting, Show me tour, share links, print sheet
   styles.css          Design system (light/dark themes, print layout)
-  sw.js               Service worker for offline PWA (v12)
+  sw.js               Service worker for offline PWA (v13)
   manifest.json       PWA manifest
   .nojekyll           GitHub Pages configuration
   LICENSE             MIT License
   src/
     hh.js             Hodgkin-Huxley RK4 solver
     axon.js           Myelinated axon / saltatory conduction simulator
+    rescue.js         Cable comparisons, spike durations and current probes
+    rescue-view.js    Interactive SVG wave, time cursor and gauges
     stdp.js           STDP plasticity simulator
     export.js         CSV/JSON export utilities
     takeaway.js       Live takeaway sentence builder
@@ -155,6 +173,7 @@ synapsetrace/
   tests/
     hh.test.js        HH solver unit tests
     axon.test.js      Axon simulator unit tests
+    rescue.test.js    Case 4 interventions and probe current verification
     stdp.test.js      STDP simulator unit tests
     export.test.js    Export module unit tests
     integration.test.js  Cross-module integration and benchmark tests
@@ -163,12 +182,12 @@ synapsetrace/
     printsheet.test.js  Print summary builder and disclaimer tests
     accessibility.test.js  WCAG contrast, touch target, and disclaimer regression tests
     myelination.test.js  Myelination lab sweep, SVG, and accessibility tests
-    stdp-window.test.js  STDP window explorer, CSV safety, and v12 parity tests
-    comparator.test.js  Comparator solver parity, threshold bisection, CSV safety, and v12 parity tests
-    cases.test.js     Case lab solver parity, grading, progress, CSV safety, and v12 parity tests
+    stdp-window.test.js  STDP window explorer, CSV safety, and v13 parity tests
+    comparator.test.js  Comparator solver parity, threshold bisection, CSV safety, and v13 parity tests
+    cases.test.js     Case lab solver parity, grading, progress, CSV safety, and v13 parity tests
     docs.test.js       Demo video URL parity and Case 4 narrative regression tests
   scripts/
-    check.js          Syntax, external URL, dash, Math.random, SW v12 verification
+    check.js          Syntax, external URL, dash, Math.random, SW v13 verification
   package.json        npm scripts (test, check)
 ```
 
@@ -195,7 +214,7 @@ npm run check   # Verify syntax, zero external URLs, .nojekyll
 
 ### Test Coverage
 
-- 620 deterministic unit and integration tests across all modules (0 failures)
+- 630 deterministic unit and integration tests across all modules (0 failures)
 - RK4 stability, convergence, and `vtrap` singularity continuity verification
 - Resting potential (~-65 mV) and AP peak (>+25 mV) benchmarks
 - Absolute refractory period measurement
@@ -209,18 +228,23 @@ npm run check   # Verify syntax, zero external URLs, .nojekyll
 - Bi & Poo window parameter validation
 - Canvas DPR idempotency (no height explosion on Retina displays)
 - CSV/JSON export round-trip tests (including live pairing-protocol STDP CSV export)
-- Live takeaway sentence computed from simulation state for all three tabs, Show me CTA rename, and service worker v12 cache contract (precache paths verified on disk, `ignoreSearch`, prefix-scoped cleanup)
+- Live takeaway sentence computed from simulation state for all three tabs, Show me CTA rename, and service worker v13 cache contract (precache paths verified on disk, `ignoreSearch`, prefix-scoped cleanup)
 - URL hash encode/decode round-trip for all three tabs with default and custom values
 - 75+ hostile/malformed hash fuzz inputs (script/SQL/LDAP/XPath/command injection, path traversal, null bytes, format strings, prototype pollution, overlong UTF-8, CRLF injection, XXE, numeric edge cases, structural attacks) all falling back safely
 - Print summary builder structure, configuration/metrics content, disclaimer presence, and no-dash verification for all three experiment types
 - Accessibility regression: footer educational disclaimer, `--border-strong` >= 3.0:1 in both themes (WCAG 1.4.11), range input 44px touch targets with 6px visual track, `.header-right` flex-wrap, button label spans for mobile collapse
 - STDP window explorer: exact match against src/stdp.js at every dt in [-50,+50], causal LTP (dt > 0 => dW > 0), anti-causal LTD (dt < 0 => dW < 0), exponential decay monotonicity (|dW@+5ms| > |dW@+20ms| > |dW@+45ms|), weight clamping on 30-pair accumulation, OWASP CSV formula-injection safety, safe-DOM SVG construction (zero innerHTML), role="slider" keyboard accessibility (ArrowLeft/ArrowRight/Home/End), preset buttons >= 44px, and zero diff in pre-existing core biophysics files & LICENSE
-- Pharmacology & channelopathy comparator (v8, 67 tests): byte-exact trace parity with src/hh.js simulate() for baseline and all 5 perturbed presets, deterministic 20-step bisection stimulus threshold (fires at T, not at T - 0.001; 0 for spontaneous firing; null for full TTX block), exact FWHM interpolation math on synthetic traces, TTX peak/threshold direction, TEA and hypothermia AP broadening, hyperkalemia resting depolarization and hyperexcitability, OWASP CSV formula-injection neutralization, non-clinical disclaimer on screen/print/CSV, safe-DOM SVG (zero innerHTML), preset buttons >= 44px, prefers-reduced-motion honor, beforeprint print-sheet integration, synapsetrace-v12 SW parity, and zero diff in pre-existing core biophysics files & LICENSE
-- Neurophysiology diagnostic case lab (v9, 78 tests): byte-exact trace parity with src/hh.js simulate(), src/axon.js simulateAxon(), and src/stdp.js simulatePairingProtocol() for all 5 cases, biophysics direction verification (TTX blunted peak + elevated threshold, TEA broadened FWHM, hyperkalemia depolarized rest, demyelination block with SF < 1, STDP LTD for dt < 0), grading right/wrong answers with mechanism tags and remediation presets, determinism across repeated calls, zero NaN/Infinity in all trace/clue/chart outputs, progress/mastery tracking with attempt accumulation and best-score retention, OWASP CSV formula-injection neutralization, non-clinical disclaimer on screen and CSV, safe-DOM SVG (zero innerHTML), case pills and choice buttons >= 44px, prefers-reduced-motion honor, workbench target slider parity with simOptions, synapsetrace-v12 SW parity, and zero diff in pre-existing core biophysics files & LICENSE
+- Pharmacology & channelopathy comparator (v8, 67 tests): byte-exact trace parity with src/hh.js simulate() for baseline and all 5 perturbed presets, deterministic 20-step bisection stimulus threshold (fires at T, not at T - 0.001; 0 for spontaneous firing; null for full TTX block), exact FWHM interpolation math on synthetic traces, TTX peak/threshold direction, TEA and hypothermia AP broadening, hyperkalemia resting depolarization and hyperexcitability, OWASP CSV formula-injection neutralization, non-clinical disclaimer on screen/print/CSV, safe-DOM SVG (zero innerHTML), preset buttons >= 44px, prefers-reduced-motion honor, beforeprint print-sheet integration, synapsetrace-v13 SW parity, and zero diff in pre-existing core biophysics files & LICENSE
+- Neurophysiology diagnostic case lab (v9, 78 tests): byte-exact trace parity with src/hh.js simulate(), src/axon.js simulateAxon(), and src/stdp.js simulatePairingProtocol() for all 5 cases, biophysics direction verification (TTX blunted peak + elevated threshold, TEA broadened FWHM, hyperkalemia depolarized rest, demyelination block with SF < 1, STDP LTD for dt < 0), grading right/wrong answers with mechanism tags and remediation presets, determinism across repeated calls, zero NaN/Infinity in all trace/clue/chart outputs, progress/mastery tracking with attempt accumulation and best-score retention, OWASP CSV formula-injection neutralization, non-clinical disclaimer on screen and CSV, safe-DOM SVG (zero innerHTML), case pills and choice buttons >= 44px, prefers-reduced-motion honor, workbench target slider parity with simOptions, synapsetrace-v13 SW parity, and zero diff in pre-existing core biophysics files & LICENSE
+- Rescue lab (10 tests) covers exact SF, firing sets, duration, Q10 control, current replay against solver charge, geometry changes and offline assets.
 - Cross-module determinism verification
 - P2-1 regression: zero non-clearing innerHTML assignments across app.js and all src/*.js (only innerHTML = '' clearing allowed)
 - P1-2 benchmark: simulatePairingProtocol({pairingDt:10, numPairings:60, wInitial:0.5}).totalChange matches +0.166592 within 1e-5
-- Documentation regression (tests/docs.test.js, 7 tests): demo video URL parity (live voiced film referenced in README and DEVPOST pack, superseded video id absent), Case 4 narrative honesty (no copy contradicted by the live activated-node pattern [0,5,6,7,8,9,10] with min SF 0.819), live takeaway block sentence reporting, and zero diff in core biophysics solver files & LICENSE
+- Documentation regression (tests/docs.test.js, 9 tests): demo video URL parity (live voiced film referenced in README and DEVPOST pack, superseded video id absent), Case 4 narrative honesty (no copy contradicted by the live activated-node pattern [0,5,6,7,8,9,10] with min SF 0.819), live takeaway block sentence reporting, and zero diff in core biophysics solver files & LICENSE
+
+### Rescue lab browser verification (SW cache v13)
+
+Headless Chromium passed all six combinations of 1280x800, 390x844 and 320x700 in light and dark themes. Checks covered Play and Pause, keyboard time steps and endpoints, both interventions, node 4 peak and current samples, switching tabs, 21 nodes, the Case 4 workbench jump and offline reload. Each run had 0 px horizontal overflow, zero console or page errors and no rescue controls below 44 px in either dimension.
 
 ### Browser Verification (v9.2 release, SW cache v11, 6-config matrix)
 
@@ -257,9 +281,13 @@ v9.2 note: this release fixes all 5 judge findings from the December 28 audit (P
 
 3. Waxman, S. G. (1980). Conduction in myelinated, unmyelinated, and demyelinated fibers. Archives of Neurology, 37(12), 745-748.
 
+4. [Dalfampridine prescribing information](https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=ed826777-b8c4-4d35-aa64-a4c28452baa8), sections 1 and 12.1. Dalfampridine is approved to improve walking in adults with multiple sclerosis. The mechanism of its clinical benefit is incompletely understood.
+
+5. [Uhthoff's phenomena in MS, clinical features and pathophysiology](https://pubmed.ncbi.nlm.nih.gov/23732530/). Heat can temporarily impair conduction in demyelinated axons.
+
 ## AI-Assisted Development Disclosure
 
-This project was developed with AI coding tools as permitted by the NeuroQuest hackathon rules. AI assistants were used for code generation, test writing, and documentation drafting. Automated unit tests verify the numerical equations and simulation behavior. The human developer selected the project scope, chose the scientific models to implement, and made final decisions about features and presentation.
+This project was developed with AI coding tools as permitted by the NeuroQuest hackathon rules. AI coding tools wrote most of the code and tests under Aariv's direction. They also helped draft the documentation. Automated unit tests verify the numerical equations and simulation behavior. The human developer selected the project scope, chose the scientific models to implement, and made final decisions about features and presentation.
 
 ## License
 
